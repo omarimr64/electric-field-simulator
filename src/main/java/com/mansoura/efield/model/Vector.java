@@ -29,6 +29,14 @@ public class Vector {
     return new Vector(this.x * scalar, this.y * scalar);
   }
 
+  public double cross(Vector other) {
+    return (this.x * other.y) - (this.y * other.x); //
+  }
+
+  public double dot(Vector other) {
+    return (this.x * other.x) + (this.y * other.y);
+  }
+
   public double magnitude() {
     return Math.hypot(x, y);
   }
