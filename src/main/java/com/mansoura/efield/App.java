@@ -32,9 +32,9 @@ public class App extends Application {
         stage.setTitle("Electric Field Simulator");
         stage.setScene(scene);
         stage.show();
+    }
 
-        // Testing the FieldEngine with two point charges
-
+    public static void FieldEngineTest() {
         FieldEngine engine = new FieldEngine();
         engine.addCharge(new PointCharge(2.0, 2.0, 1e-6)); // +1 uC at (2m, 2m)
         engine.addCharge(new PointCharge(4.0, 2.0, -1e-6)); // -1 uC at (4m, 2m)
@@ -53,6 +53,10 @@ public class App extends Application {
     }
 
     public static void main(String[] args) {
+        // Testing the FieldEngine with two point charges
+        FieldEngineTest();
+
+        // Launch the JavaFX application
         launch(args);
     }
 }
