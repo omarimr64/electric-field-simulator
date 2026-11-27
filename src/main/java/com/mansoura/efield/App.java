@@ -2,9 +2,12 @@ package com.mansoura.efield;
 
 import java.util.List;
 
-import com.mansoura.efield.model.FieldEngine;
 import com.mansoura.efield.model.PointCharge;
 import com.mansoura.efield.model.Vector;
+
+import com.mansoura.efield.controller.SimulationController;
+import com.mansoura.efield.model.FieldEngine;
+import com.mansoura.efield.view.MainView;
 
 import javafx.application.Application;
 import javafx.scene.Scene;
@@ -18,19 +21,14 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) {
-        Canvas canvas = new Canvas(800, 600);
-        GraphicsContext gc = canvas.getGraphicsContext2D();
+        FieldEngine engine = new FieldEngine();
+        MainView view = new MainView(800, 600);
+        new SimulationController(engine, view);
 
-        // خلفية داكنة وشحنة موجبة تجريبية في المنتصف
-        gc.setFill(Color.web("#0f172a"));
-        gc.fillRect(0, 0, 800, 600);
-
-        gc.setFill(Color.web("#ef4444"));
-        gc.fillOval(385, 285, 30, 30);
-
-        Scene scene = new Scene(new StackPane(canvas), 800, 600);
-        stage.setTitle("Electric Field Simulator");
+        Scene scene = new Scene(view);
+        stage.setTitle("Electric Field Simulator - MVP v1");
         stage.setScene(scene);
+        stage.setResizable(false);
         stage.show();
     }
 
@@ -54,7 +52,7 @@ public class App extends Application {
 
     public static void main(String[] args) {
         // Testing the FieldEngine with two point charges
-        FieldEngineTest();
+        // FieldEngineTest();
 
         // Launch the JavaFX application
         launch(args);
