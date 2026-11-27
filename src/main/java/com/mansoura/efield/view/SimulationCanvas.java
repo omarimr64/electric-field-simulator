@@ -16,6 +16,7 @@ public class SimulationCanvas extends Canvas {
   // Scale factor: 1 meter in Model = 100 pixels on screen
   public static final double PIXELS_PER_METER = 100.0;
   private static final double CHARGE_RADIUS_PX = 16.0;
+  private static final double ARROW_SPACING_PX = 100.0;
 
   public SimulationCanvas(double widthPx, double heightPx) {
     super(widthPx, heightPx);
@@ -53,20 +54,40 @@ public class SimulationCanvas extends Canvas {
       }
       gc.stroke();
 
-      // Draw a small arrow at the midpoint of the field line
-      int midIdx = path.size() / 2;
-      if (midIdx > 0 && midIdx < path.size()) {
-        Vector p1 = path.get(midIdx - 1);
-        Vector p2 = path.get(midIdx);
-        drawArrowHead(gc, toPixelX(p1.getX()), toPixelY(p1.getY()), toPixelX(p2.getX()), toPixelY(p2.getY()));
-      }
-
-      // 4. Draw Point Charges on top of lines
-      for (PointCharge charge : charges) {
-        drawCharge(gc, charge);
-      }
+      drawArrowsAlongPath(gc, path);
     }
 
+    // Draw charges last so they remain visible above field lines and arrows.
+    for (PointCharge charge : charges) {
+      drawCharge(gc, charge);
+    }
+  }
+
+  private void drawArrowsAlongPath(GraphicsContext gc, List<Vector> path) {
+    double distanceAlongPath = 0.0;
+    double nextArrowDistance = ARROW_SPACING_PX;
+
+    for (int i = 1; i < path.size(); i++) {
+      Vector previous = path.get(i - 1);
+      Vector current = path.get(i);
+      double x1 = toPixelX(previous.getX());
+      double y1 = toPixelY(previous.getY());
+      double x2 = toPixelX(current.getX());
+      double y2 = toPixelY(current.getY());
+      double segmentLength = Math.hypot(x2 - x1, y2 - y1);
+
+      while (segmentLength > 0.0 && distanceAlongPath + segmentLength >= nextArrowDistance) {
+        double segmentOffset = nextArrowDistance - distanceAlongPath;
+        double ratio = segmentOffset / segmentLength;
+        double arrowX = x1 + (x2 - x1) * ratio;
+        double arrowY = y1 + (y2 - y1) * ratio;
+        double angle = Math.atan2(y2 - y1, x2 - x1);
+        drawArrowHead(gc, arrowX, arrowY, angle);
+        nextArrowDistance += ARROW_SPACING_PX;
+      }
+
+      distanceAlongPath += segmentLength;
+    }
   }
 
   private void drawGrid(GraphicsContext gc, double width, double height) {
@@ -103,20 +124,19 @@ public class SimulationCanvas extends Canvas {
     gc.fillText(isPositive ? "+" : "-", px, py);
   }
 
-  private void drawArrowHead(GraphicsContext gc, double x1, double y1, double x2, double y2) {
-    double angle = Math.atan2(y2 - y1, x2 - x1);
+  private void drawArrowHead(GraphicsContext gc, double x, double y, double angle) {
     double arrowLength = 8.0;
     double arrowAngle = Math.toRadians(28); // Angle of the arrow wings
 
-    double xArrow1 = x2 - arrowLength * Math.cos(angle - arrowAngle);
-    double yArrow1 = y2 - arrowLength * Math.sin(angle - arrowAngle);
+    double xArrow1 = x - arrowLength * Math.cos(angle - arrowAngle);
+    double yArrow1 = y - arrowLength * Math.sin(angle - arrowAngle);
 
-    double xArrow2 = x2 - arrowLength * Math.cos(angle + arrowAngle);
-    double yArrow2 = y2 - arrowLength * Math.sin(angle + arrowAngle);
+    double xArrow2 = x - arrowLength * Math.cos(angle + arrowAngle);
+    double yArrow2 = y - arrowLength * Math.sin(angle + arrowAngle);
 
     gc.fillPolygon(
-        new double[] { x2, xArrow1, xArrow2 },
-        new double[] { y2, yArrow1, yArrow2 },
+        new double[] { x, xArrow1, xArrow2 },
+        new double[] { y, yArrow1, yArrow2 },
         3);
   }
 
