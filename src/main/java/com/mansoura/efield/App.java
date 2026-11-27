@@ -11,10 +11,6 @@ import com.mansoura.efield.view.MainView;
 
 import javafx.application.Application;
 import javafx.scene.Scene;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
-import javafx.scene.layout.StackPane;
-import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 
 public class App extends Application {
@@ -45,7 +41,7 @@ public class App extends Application {
                 e.magnitude());
         System.out.printf("Potential at midpoint: %.2f V%n", v);
 
-        List<Vector> path = engine.traceFieldLine(new Vector(2.05, 2.05), 0.05, 200, 10.0, 10.0);
+        List<Vector> path = engine.traceFieldLine(new Vector(2.05, 2.05), 0.05, 200, 10.0, 10.0, true);
         System.out.println("Traced points count: " + path.size() + " | End point: (" + path.get(path.size() - 1).getX()
                 + ", " + path.get(path.size() - 1).getY() + ")");
     }

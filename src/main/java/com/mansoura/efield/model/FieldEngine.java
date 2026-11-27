@@ -68,40 +68,49 @@ public class FieldEngine {
 
   // Traces a single electric field line starting from a given point using Euler
   // method.
-  public List<Vector> traceFieldLine(Vector startPoint, double stepSize, int maxSteps, double width, double height) {
+  public List<Vector> traceFieldLine(Vector startPoint, double stepSize, int maxSteps, double width, double height,
+      boolean forward) {
     List<Vector> path = new ArrayList<>();
     Vector current = startPoint;
     path.add(current);
+
+    double directionSign = forward ? 1.0 : -1.0;
 
     for (int i = 0; i < maxSteps; i++) {
       Vector eField = calculateFieldAt(current);
       double mag = eField.magnitude();
 
-      // Stop tracing if electric field vanishes (equilibrium / null point)
       if (mag < 1e-9) {
         break;
       }
 
       Vector direction = eField.normalize();
-      current = current.add(direction.scale(stepSize));
+      current = current.add(direction.scale(stepSize * directionSign));
       path.add(current);
 
-      // Stop tracing if the line leaves the simulation bounds
+      // Stop if out of bounds
       if (current.getX() < 0 || current.getX() > width || current.getY() < 0 || current.getY() > height) {
         break;
       }
 
-      // Stop tracing if the line terminates at a negative charge (sink)
-      boolean hitNegativeCharge = false;
+      // Stop if line hits an opposite charge
+      boolean hitOppositeCharge = false;
       for (PointCharge q : charges) {
-        if (q.getCharge() < 0 && current.subtract(q.getPosition()).magnitude() < MIN_DISTANCE) {
-          hitNegativeCharge = true;
+        boolean isTargetSink = forward ? (q.getCharge() < 0) : (q.getCharge() > 0);
+        if (isTargetSink && current.subtract(q.getPosition()).magnitude() < MIN_DISTANCE) {
+          hitOppositeCharge = true;
           break;
         }
       }
-      if (hitNegativeCharge) {
+      if (hitOppositeCharge) {
         break;
       }
+    }
+
+    // If traced backward from a negative charge, reverse the list so points always
+    // flow in the physical direction of E
+    if (!forward) {
+      java.util.Collections.reverse(path);
     }
 
     return path;

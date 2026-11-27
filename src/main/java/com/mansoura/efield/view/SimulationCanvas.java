@@ -34,9 +34,11 @@ public class SimulationCanvas extends Canvas {
     // 2. Subtle reference grid (every 1 meter = 100 px)
     drawGrid(gc, width, height);
 
-    // 3. Draw Electric Field Lines
-    gc.setStroke(Color.web("#38bdf8")); // Cyan-blue lines
+    // 3. Draw Electric Field Lines + Direction Arrows
+    gc.setStroke(Color.web("#38bdf8"));
+    gc.setFill(Color.web("#38bdf8"));
     gc.setLineWidth(1.5);
+
     for (List<Vector> path : fieldLines) {
       if (path.size() < 2)
         continue;
@@ -50,12 +52,21 @@ public class SimulationCanvas extends Canvas {
         gc.lineTo(toPixelX(pt.getX()), toPixelY(pt.getY()));
       }
       gc.stroke();
+
+      // Draw a small arrow at the midpoint of the field line
+      int midIdx = path.size() / 2;
+      if (midIdx > 0 && midIdx < path.size()) {
+        Vector p1 = path.get(midIdx - 1);
+        Vector p2 = path.get(midIdx);
+        drawArrowHead(gc, toPixelX(p1.getX()), toPixelY(p1.getY()), toPixelX(p2.getX()), toPixelY(p2.getY()));
+      }
+
+      // 4. Draw Point Charges on top of lines
+      for (PointCharge charge : charges) {
+        drawCharge(gc, charge);
+      }
     }
 
-    // 4. Draw Point Charges on top of lines
-    for (PointCharge charge : charges) {
-      drawCharge(gc, charge);
-    }
   }
 
   private void drawGrid(GraphicsContext gc, double width, double height) {
@@ -90,6 +101,23 @@ public class SimulationCanvas extends Canvas {
     gc.setTextAlign(TextAlignment.CENTER);
     gc.setTextBaseline(VPos.CENTER);
     gc.fillText(isPositive ? "+" : "-", px, py);
+  }
+
+  private void drawArrowHead(GraphicsContext gc, double x1, double y1, double x2, double y2) {
+    double angle = Math.atan2(y2 - y1, x2 - x1);
+    double arrowLength = 8.0;
+    double arrowAngle = Math.toRadians(28); // Angle of the arrow wings
+
+    double xArrow1 = x2 - arrowLength * Math.cos(angle - arrowAngle);
+    double yArrow1 = y2 - arrowLength * Math.sin(angle - arrowAngle);
+
+    double xArrow2 = x2 - arrowLength * Math.cos(angle + arrowAngle);
+    double yArrow2 = y2 - arrowLength * Math.sin(angle + arrowAngle);
+
+    gc.fillPolygon(
+        new double[] { x2, xArrow1, xArrow2 },
+        new double[] { y2, yArrow1, yArrow2 },
+        3);
   }
 
   // Coordinate conversion helpers
