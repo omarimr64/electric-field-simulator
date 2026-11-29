@@ -24,9 +24,12 @@ public class TopNavBar extends HBox {
   private final Button originButton;
   private final Button addChargeButton;
   private final Button clearButton;
+  private final Button playPauseButton;
+  private final Button clearParticlesButton;
   private final MenuItem positiveChargeItem;
   private final MenuItem negativeChargeItem;
   private final MenuItem customChargeItem;
+  private final MenuItem launchElectronItem;
 
   public TopNavBar() {
     setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -74,11 +77,13 @@ public class TopNavBar extends HBox {
     positiveChargeItem = new MenuItem("Positive Charge (+)");
     negativeChargeItem = new MenuItem("Negative Charge (-)");
     customChargeItem = new MenuItem("Custom Charge...");
+    launchElectronItem = new MenuItem("Electron (e⁻)");
     ContextMenu addMenu = new ContextMenu(
         positiveChargeItem,
         negativeChargeItem,
+        customChargeItem,
         new SeparatorMenuItem(),
-        customChargeItem);
+        launchElectronItem);
     addMenu.setStyle("-fx-background-color: #1f1f23; -fx-background-radius: 8; "
         + "-fx-border-color: #3f3f46; -fx-border-width: 1; -fx-border-radius: 8; "
         + "-fx-padding: 6; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
@@ -104,8 +109,22 @@ public class TopNavBar extends HBox {
         + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
         + "-fx-background-radius: 4;");
 
+    playPauseButton = new Button("▶");
+    playPauseButton.setCursor(Cursor.HAND);
+    playPauseButton.setDisable(true);
+    playPauseButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
+        + "-fx-font-size: 12px; -fx-border-color: #45454d; -fx-border-radius: 4; "
+        + "-fx-background-radius: 4;");
+
+    clearParticlesButton = new Button("Clear Particles");
+    clearParticlesButton.setCursor(Cursor.HAND);
+    clearParticlesButton.setDisable(true);
+    clearParticlesButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
+        + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
+        + "-fx-background-radius: 4;");
+
     getChildren().addAll(title, fieldLinesButton, vectorFieldButton, originButton, spacer,
-        addChargeButton, clearButton);
+        addChargeButton, playPauseButton, clearParticlesButton, clearButton);
   }
 
   private void styleToggle(ToggleButton button) {
@@ -157,6 +176,27 @@ public class TopNavBar extends HBox {
 
   public MenuItem getCustomChargeItem() {
     return customChargeItem;
+  }
+
+  public MenuItem getLaunchElectronItem() {
+    return launchElectronItem;
+  }
+
+  public Button getPlayPauseButton() {
+    return playPauseButton;
+  }
+
+  public Button getClearParticlesButton() {
+    return clearParticlesButton;
+  }
+
+  public void setParticlesPresent(boolean present, boolean hasActiveParticles) {
+    playPauseButton.setDisable(!hasActiveParticles);
+    clearParticlesButton.setDisable(!present);
+  }
+
+  public void setParticlesRunning(boolean running) {
+    playPauseButton.setText(running ? "⏸" : "▶");
   }
 
   public Button getOriginButton() {

@@ -2,19 +2,27 @@ package com.mansoura.efield.model;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class FieldEngine {
   // Coulomb's constant in SI units (N * m^2 / C^2)
   public static final double K = 8.9875517923e9;
   public static final int MIN_LINES_PER_CHARGE = 8;
   public static final int MAX_LINES_PER_CHARGE = 32;
+  public static final double CHARGE_RADIUS_METERS = 0.16;
+  public static final double PARTICLE_RADIUS_METERS = 0.055;
+  private static final double PARTICLE_BOUNDS_METERS = 100.0;
 
   // Minimum distance threshold to prevent division by zero near point charges
   private static final double MIN_DISTANCE = 1e-3;
+  private static final double MIN_INTERACTION_DIST_METERS = 0.08;
+  private static final double PARTICLE_QUERY_EXCLUSION_METERS = 0.02;
   private static final double REFERENCE_CHARGE_COULOMBS = 1e-6;
 
   private final List<PointCharge> charges = new ArrayList<>();
+  private final List<TestParticle> particles = new ArrayList<>();
 
   public void addCharge(PointCharge charge) {
     charges.add(charge);
@@ -96,7 +104,7 @@ public class FieldEngine {
       for (int column = -horizontalSteps; column <= horizontalSteps; column++) {
         double x = column * spacing;
         Vector position = new Vector(x, y);
-        samples.add(new FieldSample(position, calculateFieldAt(position)));
+        samples.add(new FieldSample(position, calculateNetField(position)));
       }
     }
     return samples;
@@ -120,7 +128,7 @@ public class FieldEngine {
       for (int column = firstColumn; column <= lastColumn; column++) {
         double x = column * spacing;
         Vector position = new Vector(x, y);
-        samples.add(new FieldSample(position, calculateFieldAt(position)));
+        samples.add(new FieldSample(position, calculateNetField(position)));
       }
     }
     return samples;
@@ -133,6 +141,16 @@ public class FieldEngine {
       double r = point.subtract(q.getPosition()).magnitude();
       r = Math.max(r, MIN_DISTANCE);
       totalPotential += (K * q.getCharge()) / r;
+    }
+
+    for (TestParticle particle : particles) {
+      if (!particle.isActive()) {
+        continue;
+      }
+      double r = point.subtract(particle.getPosition()).magnitude();
+      if (r >= PARTICLE_QUERY_EXCLUSION_METERS) {
+        totalPotential += (K * particle.getCharge()) / r;
+      }
     }
 
     return totalPotential;
@@ -153,7 +171,7 @@ public class FieldEngine {
     double directionSign = forward ? 1.0 : -1.0;
 
     for (int i = 0; i < maxSteps; i++) {
-      Vector eField = calculateFieldAt(current);
+      Vector eField = calculateNetField(current);
       double mag = eField.magnitude();
 
       if (mag < 1e-9) {
@@ -161,26 +179,20 @@ public class FieldEngine {
       }
 
       Vector direction = eField.normalize();
-      current = current.add(direction.scale(stepSize * directionSign));
+      Vector next = current.add(direction.scale(stepSize * directionSign));
+      Vector coreIntersection = findCoreIntersection(current, next);
+      current = coreIntersection == null ? next : coreIntersection;
       path.add(current);
+
+      if (coreIntersection != null) {
+        break;
+      }
 
       // Stop if out of bounds
       if (Math.abs(current.getX()) > maxHalfWidth || Math.abs(current.getY()) > maxHalfHeight) {
         break;
       }
 
-      // Stop if line hits an opposite charge
-      boolean hitOppositeCharge = false;
-      for (PointCharge q : charges) {
-        boolean isTargetSink = forward ? (q.getCharge() < 0) : (q.getCharge() > 0);
-        if (isTargetSink && current.subtract(q.getPosition()).magnitude() < MIN_DISTANCE) {
-          hitOppositeCharge = true;
-          break;
-        }
-      }
-      if (hitOppositeCharge) {
-        break;
-      }
     }
 
     // If traced backward from a negative charge, reverse the list so points always
@@ -190,5 +202,174 @@ public class FieldEngine {
     }
 
     return path;
+  }
+
+  private Vector findCoreIntersection(Vector start, Vector end) {
+    Vector firstIntersection = null;
+    double firstIntersectionRatio = Double.POSITIVE_INFINITY;
+    for (PointCharge charge : charges) {
+      double intersectionRatio = getCoreIntersectionRatio(
+          start, end, charge.getPosition(), CHARGE_RADIUS_METERS);
+      if (intersectionRatio >= 0.0 && intersectionRatio < firstIntersectionRatio) {
+        firstIntersectionRatio = intersectionRatio;
+      }
+    }
+    for (TestParticle particle : particles) {
+      if (!particle.isActive()) {
+        continue;
+      }
+      double intersectionRatio = getCoreIntersectionRatio(
+          start, end, particle.getPosition(), PARTICLE_RADIUS_METERS);
+      if (intersectionRatio >= 0.0 && intersectionRatio < firstIntersectionRatio) {
+        firstIntersectionRatio = intersectionRatio;
+      }
+    }
+    if (firstIntersectionRatio == Double.POSITIVE_INFINITY) {
+      return firstIntersection;
+    }
+    return start.add(end.subtract(start).scale(firstIntersectionRatio));
+  }
+
+  private double getCoreIntersectionRatio(Vector start, Vector end, Vector center, double radius) {
+    Vector segment = end.subtract(start);
+    Vector offset = start.subtract(center);
+    double segmentLengthSquared = segment.dot(segment);
+    if (segmentLengthSquared == 0.0) {
+      return -1.0;
+    }
+
+    double startDistanceSquared = offset.dot(offset);
+    double radiusSquared = radius * radius;
+    double radialMotion = offset.dot(segment);
+    if (startDistanceSquared < radiusSquared) {
+      return radialMotion >= 0.0 ? -1.0 : 0.0;
+    }
+    if (Math.abs(startDistanceSquared - radiusSquared) < 1e-12 && radialMotion < 0.0) {
+      return 0.0;
+    }
+    double linearTerm = 2.0 * offset.dot(segment);
+    double constantTerm = startDistanceSquared - radiusSquared;
+    double discriminant = linearTerm * linearTerm
+        - 4.0 * segmentLengthSquared * constantTerm;
+    if (discriminant < 0.0) {
+      return -1.0;
+    }
+
+    double root = Math.sqrt(discriminant);
+    double firstRoot = (-linearTerm - root) / (2.0 * segmentLengthSquared);
+    double secondRoot = (-linearTerm + root) / (2.0 * segmentLengthSquared);
+    if (firstRoot > 1e-9 && firstRoot <= 1.0) {
+      return firstRoot;
+    }
+    if (secondRoot > 1e-9 && secondRoot <= 1.0) {
+      return secondRoot;
+    }
+    return -1.0;
+  }
+
+  public void addParticle(TestParticle particle) {
+    if (particle == null) {
+      throw new IllegalArgumentException("Particle must not be null.");
+    }
+    particles.add(particle);
+  }
+
+  public List<TestParticle> getParticles() {
+    return Collections.unmodifiableList(particles);
+  }
+
+  public void clearParticles() {
+    particles.clear();
+  }
+
+  public Vector calculateNetField(Vector point) {
+    return calculateNetField(point, null);
+  }
+
+  public Vector calculateNetField(Vector point, TestParticle excludedParticle) {
+    return calculateNetField(point, excludedParticle, null,
+        PARTICLE_QUERY_EXCLUSION_METERS, 0.0);
+  }
+
+  public void stepParticles(double dt) {
+    if (!Double.isFinite(dt) || dt < 0.0) {
+      throw new IllegalArgumentException("Particle timestep must be finite and non-negative.");
+    }
+    List<TestParticle> activeParticles = particles.stream().filter(TestParticle::isActive).toList();
+    Map<TestParticle, Vector> currentPositions = new IdentityHashMap<>();
+    for (TestParticle particle : activeParticles) {
+      currentPositions.put(particle, particle.getPosition());
+    }
+
+    Map<TestParticle, Vector> currentFields = new IdentityHashMap<>();
+    for (TestParticle particle : activeParticles) {
+      currentFields.put(particle, calculateNetField(particle.getPosition(), particle,
+          currentPositions, 0.0, MIN_INTERACTION_DIST_METERS));
+    }
+
+    Map<TestParticle, Vector> predictedPositions = new IdentityHashMap<>();
+    for (TestParticle particle : activeParticles) {
+      predictedPositions.put(particle,
+          particle.predictPosition(dt, currentFields.get(particle)));
+    }
+
+    Map<TestParticle, Vector> nextFields = new IdentityHashMap<>();
+    for (TestParticle particle : activeParticles) {
+      nextFields.put(particle, calculateNetField(predictedPositions.get(particle), particle,
+          predictedPositions, 0.0, MIN_INTERACTION_DIST_METERS));
+    }
+
+    for (TestParticle particle : activeParticles) {
+      Vector start = currentPositions.get(particle);
+      particle.step(dt, currentFields.get(particle), nextFields.get(particle));
+      if (isParticleOutOfBounds(particle.getPosition()) || collidesWithCharge(start, particle.getPosition())) {
+        particle.setActive(false);
+      }
+    }
+  }
+
+  private Vector calculateNetField(Vector point, TestParticle excludedParticle,
+      Map<TestParticle, Vector> particlePositions, double minimumParticleDistance,
+      double softeningDistance) {
+    Vector totalField = calculateFieldAt(point);
+    for (TestParticle particle : particles) {
+      if (!particle.isActive() || particle == excludedParticle) {
+        continue;
+      }
+      Vector sourcePosition = particlePositions == null
+          ? particle.getPosition()
+          : particlePositions.getOrDefault(particle, particle.getPosition());
+      Vector displacement = point.subtract(sourcePosition);
+      double distance = displacement.magnitude();
+      if (distance == 0.0 || distance < minimumParticleDistance) {
+        continue;
+      }
+      double effectiveDistance = Math.max(distance, softeningDistance);
+      double magnitude = K * particle.getCharge() / (effectiveDistance * effectiveDistance);
+      totalField = totalField.add(displacement.normalize().scale(magnitude));
+    }
+    return totalField;
+  }
+
+  private boolean isParticleOutOfBounds(Vector position) {
+    return Math.abs(position.getX()) > PARTICLE_BOUNDS_METERS
+        || Math.abs(position.getY()) > PARTICLE_BOUNDS_METERS;
+  }
+
+  private boolean collidesWithCharge(Vector start, Vector end) {
+    for (PointCharge charge : charges) {
+      Vector center = charge.getPosition();
+      Vector segment = end.subtract(start);
+      double segmentLengthSquared = segment.dot(segment);
+      double projection = segmentLengthSquared == 0.0
+          ? 0.0
+          : center.subtract(start).dot(segment) / segmentLengthSquared;
+      double closestPointRatio = Math.max(0.0, Math.min(1.0, projection));
+      Vector closestPoint = start.add(segment.scale(closestPointRatio));
+      if (closestPoint.subtract(center).magnitude() < CHARGE_RADIUS_METERS) {
+        return true;
+      }
+    }
+    return false;
   }
 }

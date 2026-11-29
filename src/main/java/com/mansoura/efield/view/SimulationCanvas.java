@@ -4,6 +4,7 @@ import com.mansoura.efield.model.FieldEngine;
 import com.mansoura.efield.model.FieldSample;
 import com.mansoura.efield.model.OriginMode;
 import com.mansoura.efield.model.PointCharge;
+import com.mansoura.efield.model.TestParticle;
 import com.mansoura.efield.model.Vector;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
@@ -24,6 +25,7 @@ public class SimulationCanvas extends Canvas {
   public static final double DEFAULT_PIXELS_PER_METER = 100.0;
   public static final double PIXELS_PER_METER = DEFAULT_PIXELS_PER_METER;
   public static final double CHARGE_RADIUS_PX = 16.0;
+  public static final double PARTICLE_RADIUS_PX = 5.5;
   public static final double GRID_SPACING_PX = 28.0;
   private static final double FIELD_LINE_ARROW_SPACING_PX = 100.0;
   private static final double VECTOR_ARROW_LENGTH_PX = 18.0;
@@ -42,6 +44,10 @@ public class SimulationCanvas extends Canvas {
   private OriginMode originMode = OriginMode.CENTER;
   private double pixelsPerMeter = DEFAULT_PIXELS_PER_METER;
   private PointCharge highlightedCharge;
+  private TestParticle highlightedParticle;
+  private Vector launchStart;
+  private Vector launchCursor;
+  private double launchSpeed;
   private Vector probePosition;
   private Vector probeField;
   private double probePotential;
@@ -80,17 +86,21 @@ public class SimulationCanvas extends Canvas {
     highlightedCharge = charge;
   }
 
+  public void setHighlightedParticle(TestParticle particle) {
+    highlightedParticle = particle;
+  }
+
   public double getOriginX(double width) {
     return switch (originMode) {
       case CENTER -> width / 2.0;
-      case UP_LEFT, DOWN_LEFT -> 0.0;
-      case UP_RIGHT, DOWN_RIGHT -> width;
+      case CENTER_LEFT, UP_LEFT, DOWN_LEFT -> 0.0;
+      case CENTER_RIGHT, UP_RIGHT, DOWN_RIGHT -> width;
     };
   }
 
   public double getOriginY(double height) {
     return switch (originMode) {
-      case CENTER -> height / 2.0;
+      case CENTER, CENTER_LEFT, CENTER_RIGHT -> height / 2.0;
       case UP_LEFT, UP_RIGHT -> 0.0;
       case DOWN_LEFT, DOWN_RIGHT -> height;
     };
@@ -98,6 +108,11 @@ public class SimulationCanvas extends Canvas {
 
   public void render(List<PointCharge> charges, List<List<Vector>> fieldLines,
       List<FieldSample> fieldSamples, boolean vectorFieldMode) {
+    render(charges, fieldLines, fieldSamples, vectorFieldMode, List.of());
+  }
+
+  public void render(List<PointCharge> charges, List<List<Vector>> fieldLines,
+      List<FieldSample> fieldSamples, boolean vectorFieldMode, List<TestParticle> particles) {
     GraphicsContext gc = getGraphicsContext2D();
     double width = getWidth();
     double height = getHeight();
@@ -121,12 +136,123 @@ public class SimulationCanvas extends Canvas {
       drawCharge(gc, charge);
     }
 
+    for (TestParticle particle : particles) {
+      drawTestParticle(gc, particle);
+    }
+    if (launchStart != null && launchCursor != null) {
+      drawLaunchPreview(gc);
+    }
+
     if (vectorFieldMode) {
       drawVectorLegend(gc);
     }
     if (probePosition != null && probeField != null) {
       drawProbeOverlay(gc);
     }
+  }
+
+  public void setLaunchPreview(Vector start, Vector cursor, double speed) {
+    launchStart = start;
+    launchCursor = cursor;
+    launchSpeed = speed;
+  }
+
+  public void clearLaunchPreview() {
+    launchStart = null;
+    launchCursor = null;
+    launchSpeed = 0.0;
+  }
+
+  private void drawLaunchPreview(GraphicsContext gc) {
+    double startX = toPixelX(launchStart.getX());
+    double startY = toPixelY(launchStart.getY());
+    double cursorX = toPixelX(launchCursor.getX());
+    double cursorY = toPixelY(launchCursor.getY());
+    double angle = Math.atan2(cursorY - startY, cursorX - startX);
+    double headLength = 10.0;
+    double headAngle = Math.toRadians(28);
+
+    gc.save();
+    try {
+      gc.setStroke(Color.rgb(56, 189, 248, 0.9));
+      gc.setFill(Color.rgb(56, 189, 248, 0.95));
+      gc.setLineWidth(2.0);
+      gc.setLineCap(StrokeLineCap.ROUND);
+      gc.setLineDashes(7.0, 5.0);
+      gc.strokeLine(startX, startY, cursorX, cursorY);
+      gc.setLineDashes();
+      double wing1X = cursorX - headLength * Math.cos(angle - headAngle);
+      double wing1Y = cursorY - headLength * Math.sin(angle - headAngle);
+      double wing2X = cursorX - headLength * Math.cos(angle + headAngle);
+      double wing2Y = cursorY - headLength * Math.sin(angle + headAngle);
+      gc.strokeLine(wing1X, wing1Y, cursorX, cursorY);
+      gc.strokeLine(wing2X, wing2Y, cursorX, cursorY);
+      gc.setFont(Font.font("Consolas", 12));
+      gc.setTextAlign(TextAlignment.LEFT);
+      gc.setTextBaseline(VPos.BOTTOM);
+      gc.fillText(String.format(java.util.Locale.ROOT, "v₀: %.2e m/s", launchSpeed),
+          cursorX + 8, cursorY - 8);
+    } finally {
+      gc.restore();
+    }
+  }
+
+  private void drawTestParticle(GraphicsContext gc, TestParticle particle) {
+    List<Vector> trail = List.copyOf(particle.getTrail());
+    if (trail.size() > 1) {
+      gc.save();
+      try {
+        gc.setLineCap(StrokeLineCap.ROUND);
+        for (int i = 1; i < trail.size(); i++) {
+          double progress = (double) i / (trail.size() - 1);
+          gc.setStroke(particle.getTrailColor().deriveColor(0, 1, 1, 0.85 * progress));
+          gc.setLineWidth(0.5 + 2.0 * progress);
+          Vector previous = trail.get(i - 1);
+          Vector current = trail.get(i);
+          gc.strokeLine(toPixelX(previous.getX()), toPixelY(previous.getY()),
+              toPixelX(current.getX()), toPixelY(current.getY()));
+        }
+      } finally {
+        gc.restore();
+      }
+    }
+
+    if (!particle.isActive()) {
+      return;
+    }
+
+    double x = toPixelX(particle.getPosition().getX());
+    double y = toPixelY(particle.getPosition().getY());
+    double haloRadius = 14.0;
+    gc.setFill(new RadialGradient(0, 0, x, y, haloRadius, false, CycleMethod.NO_CYCLE,
+        new Stop(0, particle.getTrailColor().deriveColor(0, 1, 1, 0.34)),
+        new Stop(1, particle.getTrailColor().deriveColor(0, 1, 1, 0))));
+    gc.fillOval(x - haloRadius, y - haloRadius, haloRadius * 2, haloRadius * 2);
+
+    double radius = PARTICLE_RADIUS_PX;
+    gc.setFill(new RadialGradient(-45, 0.3, x, y, radius, false, CycleMethod.NO_CYCLE,
+        new Stop(0, Color.web("#e0f2fe")),
+        new Stop(0.4, particle.getTrailColor()),
+        new Stop(1, Color.web("#0369a1"))));
+    gc.fillOval(x - radius, y - radius, radius * 2, radius * 2);
+    if (particle == highlightedParticle) {
+      double selectionRadius = PARTICLE_RADIUS_PX + 4.5;
+      gc.save();
+      try {
+        gc.setStroke(Color.rgb(56, 189, 248, 0.80));
+        gc.setLineWidth(1.0);
+        gc.setLineDashes(3.0, 3.0);
+        gc.strokeOval(x - selectionRadius, y - selectionRadius,
+            selectionRadius * 2, selectionRadius * 2);
+      } finally {
+        gc.restore();
+      }
+    }
+    gc.setFill(Color.web("#e0f2fe"));
+    gc.setFont(Font.font("Inter", 10));
+    gc.setTextAlign(TextAlignment.LEFT);
+    gc.setTextBaseline(VPos.CENTER);
+    gc.fillText(particle.getSymbol(), x + radius + 4, y);
   }
 
   public void setProbeReading(Vector position, Vector field, double potential) {
