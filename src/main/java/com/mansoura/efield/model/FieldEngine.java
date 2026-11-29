@@ -102,6 +102,30 @@ public class FieldEngine {
     return samples;
   }
 
+  public List<FieldSample> sampleField(double minX, double maxX, double minY, double maxY,
+      double spacing) {
+    if (!Double.isFinite(minX) || !Double.isFinite(maxX) || !Double.isFinite(minY)
+        || !Double.isFinite(maxY) || !Double.isFinite(spacing)
+        || minX > maxX || minY > maxY || spacing <= 0) {
+      throw new IllegalArgumentException("Grid bounds must be finite and ordered, and spacing must be positive.");
+    }
+
+    List<FieldSample> samples = new ArrayList<>();
+    int firstColumn = (int) Math.ceil(minX / spacing);
+    int lastColumn = (int) Math.floor(maxX / spacing);
+    int firstRow = (int) Math.ceil(minY / spacing);
+    int lastRow = (int) Math.floor(maxY / spacing);
+    for (int row = firstRow; row <= lastRow; row++) {
+      double y = row * spacing;
+      for (int column = firstColumn; column <= lastColumn; column++) {
+        double x = column * spacing;
+        Vector position = new Vector(x, y);
+        samples.add(new FieldSample(position, calculateFieldAt(position)));
+      }
+    }
+    return samples;
+  }
+
   public double calculateElectricPotential(Vector point) {
     double totalPotential = 0.0;
 

@@ -2,10 +2,12 @@ package com.mansoura.efield.controller;
 
 import com.mansoura.efield.model.FieldEngine;
 import com.mansoura.efield.model.FieldSample;
+import com.mansoura.efield.model.OriginMode;
 import com.mansoura.efield.model.PointCharge;
 import com.mansoura.efield.model.Vector;
 import com.mansoura.efield.view.ChargeDialog;
 import com.mansoura.efield.view.MainView;
+import com.mansoura.efield.view.OriginDialog;
 import com.mansoura.efield.view.SimulationCanvas;
 import javafx.scene.Cursor;
 import javafx.scene.input.MouseButton;
@@ -151,12 +153,15 @@ public class SimulationController {
 
     view.getTopNavBar().getFieldLinesButton().setOnAction(event -> refreshView());
     view.getTopNavBar().getVectorFieldButton().setOnAction(event -> refreshView());
+    view.getTopNavBar().getOriginButton().setOnAction(event -> showOriginDialog());
     canvas.widthProperty().addListener((observable, oldValue, newValue) -> refreshView());
     canvas.heightProperty().addListener((observable, oldValue, newValue) -> refreshView());
   }
 
   private void refreshView() {
     SimulationCanvas canvas = view.getCanvas();
+    double widthMeters = canvas.getWidth() / SimulationCanvas.PIXELS_PER_METER;
+    double heightMeters = canvas.getHeight() / SimulationCanvas.PIXELS_PER_METER;
     double maxHalfWidth = getMaxHalfWidthMeters(canvas);
     double maxHalfHeight = getMaxHalfHeightMeters(canvas);
 
@@ -191,11 +196,24 @@ public class SimulationController {
     }
 
     currentFieldLines = allFieldLines;
+    double minX = canvas.toMetersX(0);
+    double minY = canvas.toMetersY(canvas.getHeight());
     currentFieldSamples = view.getTopNavBar().isVectorFieldSelected()
-        ? engine.sampleField(maxHalfWidth, maxHalfHeight,
+        ? engine.sampleField(minX, minX + widthMeters, minY, minY + heightMeters,
             SimulationCanvas.GRID_SPACING_PX / SimulationCanvas.PIXELS_PER_METER)
         : List.of();
     renderCurrentView();
+  }
+
+  private void showOriginDialog() {
+    SimulationCanvas canvas = view.getCanvas();
+    Window owner = canvas.getScene() == null ? null : canvas.getScene().getWindow();
+    OriginDialog dialog = new OriginDialog(owner, canvas.getOriginMode());
+    dialog.showAndWaitResult().ifPresent((OriginMode mode) -> {
+      canvas.setOriginMode(mode);
+      view.getTopNavBar().setOriginLabel(mode);
+      refreshView();
+    });
   }
 
   private void renderCurrentView() {
