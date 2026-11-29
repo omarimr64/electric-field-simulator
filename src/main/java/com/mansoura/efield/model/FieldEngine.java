@@ -51,19 +51,36 @@ public class FieldEngine {
     return totalField;
   }
 
-  // Calculates the net scalar electric potential (in Volts) at a given point.
-  public double calculatePotentialAt(Vector point) {
+  public List<FieldSample> sampleField(double width, double height, double spacing) {
+    if (!Double.isFinite(width) || !Double.isFinite(height) || !Double.isFinite(spacing)
+        || width < 0 || height < 0 || spacing <= 0) {
+      throw new IllegalArgumentException("Grid dimensions must be non-negative and spacing must be positive.");
+    }
+
+    List<FieldSample> samples = new ArrayList<>();
+    for (double y = 0; y <= height; y += spacing) {
+      for (double x = 0; x <= width; x += spacing) {
+        Vector position = new Vector(x, y);
+        samples.add(new FieldSample(position, calculateFieldAt(position)));
+      }
+    }
+    return samples;
+  }
+
+  public double calculateElectricPotential(Vector point) {
     double totalPotential = 0.0;
 
     for (PointCharge q : charges) {
       double r = point.subtract(q.getPosition()).magnitude();
-      if (r < MIN_DISTANCE) {
-        continue;
-      }
+      r = Math.max(r, MIN_DISTANCE);
       totalPotential += (K * q.getCharge()) / r;
     }
 
     return totalPotential;
+  }
+
+  public double calculatePotentialAt(Vector point) {
+    return calculateElectricPotential(point);
   }
 
   // Traces a single electric field line starting from a given point using Euler
