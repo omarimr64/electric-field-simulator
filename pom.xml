@@ -8,7 +8,7 @@
   <name>electric-field-simulator</name>
   <url>http://maven.apache.org</url>
 
-  <!-- 1. تحديد إصدار الجافا و JavaFX -->
+  <!-- 1. Java and JavaFX Version Configuration -->
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.source>17</maven.compiler.source>
@@ -24,7 +24,7 @@
       <scope>test</scope>
     </dependency>
 
-    <!-- 2. إضافة مكتبات JavaFX للرسم والواجهة -->
+    <!-- 2. JavaFX Libraries for Rendering and UI -->
     <dependency>
       <groupId>org.openjfx</groupId>
       <artifactId>javafx-controls</artifactId>
@@ -37,9 +37,10 @@
     </dependency>
   </dependencies>
 
-  <!-- 3. إضافة أداة تشغيل JavaFX عبر Maven -->
+  <!-- 3. Build & Packaging Plugins -->
   <build>
     <plugins>
+      <!-- Run during development via: mvn javafx:run -->
       <plugin>
         <groupId>org.openjfx</groupId>
         <artifactId>javafx-maven-plugin</artifactId>
@@ -47,6 +48,41 @@
         <configuration>
           <mainClass>com.mansoura.efield.App</mainClass>
         </configuration>
+      </plugin>
+
+      <!-- Package executable JAR pointing to Launcher -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.4.1</version>
+        <configuration>
+          <outputDirectory>${project.build.directory}/input</outputDirectory>
+          <archive>
+            <manifest>
+              <mainClass>com.mansoura.efield.Launcher</mainClass>
+            </manifest>
+          </archive>
+        </configuration>
+      </plugin>
+
+      <!-- Copy all JavaFX dependencies directly into target/input -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>copy-dependencies</id>
+            <phase>package</phase>
+            <goals>
+              <goal>copy-dependencies</goal>
+            </goals>
+            <configuration>
+              <outputDirectory>${project.build.directory}/input</outputDirectory>
+              <includeScope>runtime</includeScope>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
