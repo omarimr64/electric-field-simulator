@@ -1,5 +1,7 @@
 package com.mansoura.efield.view;
 
+import java.util.Locale;
+
 import com.mansoura.efield.model.OriginMode;
 import javafx.geometry.Insets;
 import javafx.geometry.Side;
@@ -9,6 +11,8 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.Slider;
+import javafx.scene.control.Tooltip;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
@@ -25,11 +29,15 @@ public class TopNavBar extends HBox {
   private final Button addChargeButton;
   private final Button clearButton;
   private final Button playPauseButton;
-  private final Button clearParticlesButton;
+  private final Slider timeScaleSlider;
+  private final Button timeScaleResetButton;
+  private final Label timeScaleReadout;
   private final MenuItem positiveChargeItem;
   private final MenuItem negativeChargeItem;
   private final MenuItem customChargeItem;
   private final MenuItem launchElectronItem;
+  private final MenuItem launchProtonItem;
+  private final MenuItem customParticleItem;
 
   public TopNavBar() {
     setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -78,12 +86,16 @@ public class TopNavBar extends HBox {
     negativeChargeItem = new MenuItem("Negative Charge (-)");
     customChargeItem = new MenuItem("Custom Charge...");
     launchElectronItem = new MenuItem("Electron (e⁻)");
+    launchProtonItem = new MenuItem("Proton (p⁺)");
+    customParticleItem = new MenuItem("Custom Particle...");
     ContextMenu addMenu = new ContextMenu(
         positiveChargeItem,
         negativeChargeItem,
         customChargeItem,
         new SeparatorMenuItem(),
-        launchElectronItem);
+        launchElectronItem,
+        launchProtonItem,
+        customParticleItem);
     addMenu.setStyle("-fx-background-color: #1f1f23; -fx-background-radius: 8; "
         + "-fx-border-color: #3f3f46; -fx-border-width: 1; -fx-border-radius: 8; "
         + "-fx-padding: 6; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
@@ -116,15 +128,41 @@ public class TopNavBar extends HBox {
         + "-fx-font-size: 12px; -fx-border-color: #45454d; -fx-border-radius: 4; "
         + "-fx-background-radius: 4;");
 
-    clearParticlesButton = new Button("Clear Particles");
-    clearParticlesButton.setCursor(Cursor.HAND);
-    clearParticlesButton.setDisable(true);
-    clearParticlesButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
-        + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
-        + "-fx-background-radius: 4;");
+    timeScaleSlider = new Slider(0.1, 5.0, 1.0);
+    timeScaleSlider.setCursor(Cursor.HAND);
+    timeScaleSlider.setMinWidth(66);
+    timeScaleSlider.setPrefWidth(82);
+    timeScaleSlider.setMaxWidth(90);
+    timeScaleSlider.setTooltip(new Tooltip("Particle simulation time scale"));
+    timeScaleSlider.setStyle("-fx-control-inner-background: #27272a; -fx-accent: #3b82f6; "
+        + "-fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
+    Label timeScaleLabel = new Label("Time");
+    timeScaleLabel.setStyle("-fx-text-fill: #a1a1aa; -fx-font-size: 9px;");
+
+    timeScaleResetButton = new Button("1.0x");
+    timeScaleResetButton.setMinWidth(42);
+    timeScaleResetButton.setPrefWidth(42);
+    timeScaleResetButton.setCursor(Cursor.HAND);
+    timeScaleResetButton.setTooltip(new Tooltip("Reset time scale"));
+    timeScaleResetButton.setStyle("-fx-background-color: #27272a; -fx-text-fill: #d4d4d8; "
+        + "-fx-font-size: 9px; -fx-padding: 4 5; -fx-border-color: #3f3f46; "
+        + "-fx-border-radius: 4; -fx-background-radius: 4;");
+
+    timeScaleReadout = new Label();
+    timeScaleReadout.setFont(Font.font("Monospaced", 9));
+    timeScaleReadout.setTextFill(Color.web("#e4e4e7"));
+    timeScaleSlider.valueProperty()
+        .addListener((observable, oldValue, newValue) -> updateTimeScaleReadout(newValue.doubleValue()));
+    timeScaleResetButton.setOnAction(event -> timeScaleSlider.setValue(1.0));
+    updateTimeScaleReadout(timeScaleSlider.getValue());
 
     getChildren().addAll(title, fieldLinesButton, vectorFieldButton, originButton, spacer,
-        addChargeButton, playPauseButton, clearParticlesButton, clearButton);
+        addChargeButton, playPauseButton, timeScaleLabel, timeScaleSlider, timeScaleResetButton,
+        timeScaleReadout, clearButton);
+  }
+
+  private void updateTimeScaleReadout(double scale) {
+    timeScaleReadout.setText(String.format(Locale.ROOT, "%.2fx", scale));
   }
 
   private void styleToggle(ToggleButton button) {
@@ -182,17 +220,24 @@ public class TopNavBar extends HBox {
     return launchElectronItem;
   }
 
+  public MenuItem getLaunchProtonItem() {
+    return launchProtonItem;
+  }
+
+  public MenuItem getCustomParticleItem() {
+    return customParticleItem;
+  }
+
   public Button getPlayPauseButton() {
     return playPauseButton;
   }
 
-  public Button getClearParticlesButton() {
-    return clearParticlesButton;
+  public Slider getTimeScaleSlider() {
+    return timeScaleSlider;
   }
 
-  public void setParticlesPresent(boolean present, boolean hasActiveParticles) {
+  public void setParticlesActive(boolean hasActiveParticles) {
     playPauseButton.setDisable(!hasActiveParticles);
-    clearParticlesButton.setDisable(!present);
   }
 
   public void setParticlesRunning(boolean running) {

@@ -7,6 +7,7 @@ import com.mansoura.efield.model.PointCharge;
 import com.mansoura.efield.model.TestParticle;
 import com.mansoura.efield.model.Vector;
 import com.mansoura.efield.view.ChargeDialog;
+import com.mansoura.efield.view.CustomParticleDialog;
 import com.mansoura.efield.view.MainView;
 import com.mansoura.efield.view.OriginDialog;
 import com.mansoura.efield.view.ParticleDialog;
@@ -20,6 +21,7 @@ import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.ZoomEvent;
+import javafx.scene.paint.Color;
 import javafx.stage.Window;
 
 import java.util.ArrayList;
@@ -31,7 +33,8 @@ public class SimulationController {
     INSPECT,
     PLACE_POSITIVE,
     PLACE_NEGATIVE,
-    LAUNCH_ELECTRON
+    LAUNCH_ELECTRON,
+    LAUNCH_PROTON
   }
 
   private final FieldEngine engine;
@@ -44,11 +47,12 @@ public class SimulationController {
   private static final int MAX_CHARGE_UNITS = 10;
   private static final double CHARGE_STEP_COULOMBS = DEFAULT_CHARGE_MAGNITUDE;
   private static final double LAUNCH_VELOCITY_PER_METER = 5e6;
-  private static final long MAX_FRAME_DELTA_NANOS = 33_333_333L;
+  private static final double MAX_FRAME_DELTA_SECONDS = 0.05;
   private InteractionMode interactionMode = InteractionMode.INSPECT;
   private PointCharge draggedCharge;
   private TestParticle draggedParticle;
   private TestParticle hoveredParticle;
+  private TestParticle sidebarHoveredParticle;
   private boolean chargeWasDragged;
   private boolean particleWasDragged;
   private boolean launchingParticle;
@@ -67,9 +71,10 @@ public class SimulationController {
         lastParticleFrame = now;
         return;
       }
-      long elapsed = Math.min(now - lastParticleFrame, MAX_FRAME_DELTA_NANOS);
+      double rawDt = (now - lastParticleFrame) / 1_000_000_000.0;
       lastParticleFrame = now;
-      engine.stepParticles(elapsed / 1_000_000_000.0 * TestParticle.TIME_SCALE);
+      rawDt = Math.max(0.0, Math.min(rawDt, MAX_FRAME_DELTA_SECONDS));
+      engine.stepParticles(rawDt * engine.getTimeScale() * TestParticle.TIME_SCALE);
       if (engine.getParticles().stream().noneMatch(TestParticle::isActive)) {
         stopParticleSimulation();
       }
@@ -189,12 +194,12 @@ public class SimulationController {
     canvas.setOnMousePressed(event -> {
       suppressClickAfterLaunch = false;
       particleWasDragged = false;
-      if (interactionMode == InteractionMode.LAUNCH_ELECTRON
+      if (isParticleLaunchMode()
           && event.getButton() == MouseButton.PRIMARY) {
         launchingParticle = true;
         launchStart = new Vector(canvas.toMetersX(event.getX()), canvas.toMetersY(event.getY()));
         launchCursor = launchStart;
-        canvas.setLaunchPreview(launchStart, launchCursor, 0.0);
+        canvas.setLaunchPreview(launchStart, launchCursor, 0.0, getLaunchPreviewColor());
         canvas.requestFocus();
         renderCurrentView();
         return;
@@ -225,7 +230,8 @@ public class SimulationController {
       if (launchingParticle) {
         launchCursor = new Vector(canvas.toMetersX(event.getX()), canvas.toMetersY(event.getY()));
         Vector initialVelocity = launchCursor.subtract(launchStart).scale(LAUNCH_VELOCITY_PER_METER);
-        canvas.setLaunchPreview(launchStart, launchCursor, initialVelocity.magnitude());
+        canvas.setLaunchPreview(launchStart, launchCursor, initialVelocity.magnitude(),
+            getLaunchPreviewColor());
         renderCurrentView();
         return;
       }
@@ -252,7 +258,10 @@ public class SimulationController {
       if (launchingParticle) {
         launchCursor = new Vector(canvas.toMetersX(event.getX()), canvas.toMetersY(event.getY()));
         Vector initialVelocity = launchCursor.subtract(launchStart).scale(LAUNCH_VELOCITY_PER_METER);
-        engine.addParticle(TestParticle.createElectron(launchStart, initialVelocity));
+        TestParticle particle = interactionMode == InteractionMode.LAUNCH_PROTON
+            ? TestParticle.createProton(launchStart, initialVelocity)
+            : TestParticle.createElectron(launchStart, initialVelocity);
+        engine.addParticle(particle);
         launchingParticle = false;
         suppressClickAfterLaunch = true;
         interactionMode = InteractionMode.INSPECT;
@@ -312,19 +321,29 @@ public class SimulationController {
       event.consume();
     });
 
-    // Clear all charges
-    view.getClearBtn().setOnAction(event -> {
-      engine.clear();
-      refreshView();
-    });
+    view.getClearBtn().setOnAction(event -> clearScene());
 
     TopNavBar topNavBar = view.getTopNavBar();
+    topNavBar.getTimeScaleSlider().setValue(engine.getTimeScale());
+    topNavBar.getTimeScaleSlider().valueProperty().addListener((observable, oldValue, newValue) ->
+        engine.setTimeScale(newValue.doubleValue()));
+    view.getParticleSidebar().setOnParticleHover(particle -> {
+      sidebarHoveredParticle = particle;
+      renderCurrentView();
+    });
+    view.getParticleSidebar().setOnParticleSelected(particle -> updateTelemetryView());
+    view.getParticleSidebar().setOnParticleNameChanged(particle -> renderCurrentView());
+    view.getParticleSidebar().setOnDeleteParticle(this::removeParticle);
+    view.getParticleSidebar().setOnClearAll(this::clearAllParticles);
     topNavBar.getPositiveChargeItem().setOnAction(event ->
         activatePlacementMode(InteractionMode.PLACE_POSITIVE));
     topNavBar.getNegativeChargeItem().setOnAction(event ->
         activatePlacementMode(InteractionMode.PLACE_NEGATIVE));
     topNavBar.getLaunchElectronItem().setOnAction(event ->
         activatePlacementMode(InteractionMode.LAUNCH_ELECTRON));
+    topNavBar.getLaunchProtonItem().setOnAction(event ->
+        activatePlacementMode(InteractionMode.LAUNCH_PROTON));
+    topNavBar.getCustomParticleItem().setOnAction(event -> showCustomParticleDialog());
     topNavBar.getCustomChargeItem().setOnAction(event -> {
       interactionMode = InteractionMode.INSPECT;
       launchingParticle = false;
@@ -343,14 +362,6 @@ public class SimulationController {
       }
       renderCurrentView();
     });
-    topNavBar.getClearParticlesButton().setOnAction(event -> {
-      stopParticleSimulation();
-      engine.clearParticles();
-      hoveredParticle = null;
-      view.getCanvas().setHighlightedParticle(null);
-      refreshView();
-    });
-
     topNavBar.getFieldLinesButton().setOnAction(event -> refreshView());
     topNavBar.getVectorFieldButton().setOnAction(event -> refreshView());
     topNavBar.getOriginButton().setOnAction(event -> showOriginDialog());
@@ -421,6 +432,17 @@ public class SimulationController {
     renderCurrentView();
   }
 
+  private boolean isParticleLaunchMode() {
+    return interactionMode == InteractionMode.LAUNCH_ELECTRON
+        || interactionMode == InteractionMode.LAUNCH_PROTON;
+  }
+
+  private Color getLaunchPreviewColor() {
+    return interactionMode == InteractionMode.LAUNCH_PROTON
+        ? Color.web("#f87171")
+        : Color.web("#38bdf8");
+  }
+
   private void updateFieldSamples(SimulationCanvas canvas) {
     if (!view.getTopNavBar().isVectorFieldSelected()) {
       currentFieldSamples = List.of();
@@ -446,12 +468,83 @@ public class SimulationController {
   }
 
   private void renderCurrentView() {
-    view.getCanvas().render(engine.getCharges(), currentFieldLines, currentFieldSamples,
+    view.getParticleSidebar().updateParticles(engine.getParticles(),
+        particle -> engine.calculateElectricPotential(particle.getPosition(), particle));
+    updateTelemetryView();
+    SimulationCanvas canvas = view.getCanvas();
+    TestParticle highlightedParticle = sidebarHoveredParticle != null
+        ? sidebarHoveredParticle
+        : draggedParticle != null ? draggedParticle : hoveredParticle;
+    if (highlightedParticle != null
+        && ((!highlightedParticle.isActive() && !highlightedParticle.isCaptured())
+            || !engine.getParticles().contains(highlightedParticle))) {
+      highlightedParticle = null;
+    }
+    canvas.setHighlightedParticle(highlightedParticle);
+    canvas.render(engine.getCharges(), currentFieldLines, currentFieldSamples,
         view.getTopNavBar().isVectorFieldSelected(), engine.getParticles());
-    boolean particlesPresent = !engine.getParticles().isEmpty();
     boolean activeParticles = engine.getParticles().stream().anyMatch(TestParticle::isActive);
-    view.getTopNavBar().setParticlesPresent(particlesPresent, activeParticles);
+    view.getTopNavBar().setParticlesActive(activeParticles);
     view.getTopNavBar().setParticlesRunning(particleSimulationRunning);
+  }
+
+  private void updateTelemetryView() {
+    TestParticle selectedParticle = view.getParticleSidebar().getSelectedParticle();
+    double potential = selectedParticle == null
+        ? 0.0
+        : engine.calculateElectricPotential(selectedParticle.getPosition(), selectedParticle);
+    view.getTelemetryBottomBar().setParticle(
+        selectedParticle, potential,
+        selectedParticle == null ? 0.0 : selectedParticle.getElapsedTime());
+  }
+
+  private void removeParticle(TestParticle particle) {
+    engine.removeParticle(particle);
+    if (draggedParticle == particle) {
+      draggedParticle = null;
+    }
+    if (hoveredParticle == particle) {
+      hoveredParticle = null;
+    }
+    if (sidebarHoveredParticle == particle) {
+      sidebarHoveredParticle = null;
+    }
+    if (engine.getParticles().stream().noneMatch(TestParticle::isActive)) {
+      stopParticleSimulation();
+    }
+    refreshView();
+  }
+
+  private void clearAllParticles() {
+    stopParticleSimulation();
+    engine.clearParticles();
+    draggedParticle = null;
+    hoveredParticle = null;
+    sidebarHoveredParticle = null;
+    refreshView();
+  }
+
+  private void clearScene() {
+    stopParticleSimulation();
+    engine.clearCharges();
+    engine.clearParticles();
+    interactionMode = InteractionMode.INSPECT;
+    draggedCharge = null;
+    draggedParticle = null;
+    hoveredParticle = null;
+    sidebarHoveredParticle = null;
+    chargeWasDragged = false;
+    particleWasDragged = false;
+    launchingParticle = false;
+    suppressClickAfterLaunch = false;
+    launchStart = null;
+    launchCursor = null;
+    SimulationCanvas canvas = view.getCanvas();
+    canvas.clearProbeReading();
+    canvas.clearLaunchPreview();
+    canvas.setCursor(Cursor.DEFAULT);
+    canvas.setHighlightedCharge(null);
+    refreshView();
   }
 
   private void activatePlacementMode(InteractionMode mode) {
@@ -484,7 +577,6 @@ public class SimulationController {
       canvas.setCursor(Cursor.DEFAULT);
       canvas.setHighlightedCharge(null);
       canvas.setHighlightedParticle(null);
-      canvas.setHighlightedParticle(null);
       renderCurrentView();
       event.consume();
     }
@@ -498,6 +590,28 @@ public class SimulationController {
     lastParticleFrame = 0L;
     particleTimer.start();
     view.getTopNavBar().setParticlesRunning(true);
+  }
+
+  private void showCustomParticleDialog() {
+    interactionMode = InteractionMode.INSPECT;
+    launchingParticle = false;
+    launchStart = null;
+    launchCursor = null;
+    SimulationCanvas canvas = view.getCanvas();
+    canvas.clearLaunchPreview();
+    canvas.setCursor(Cursor.DEFAULT);
+    Window owner = canvas.getScene() == null ? null : canvas.getScene().getWindow();
+    CustomParticleDialog dialog = new CustomParticleDialog(owner);
+    dialog.showAndWaitResult().ifPresent(particle -> {
+      engine.addParticle(particle);
+      Vector field = engine.calculateNetField(particle.getPosition(), particle);
+      boolean hasActiveMotion = particle.getVelocity().magnitude() > 0.0
+          || particle.getCharge() != 0.0 && field.magnitude() > 0.0;
+      refreshView();
+      if (hasActiveMotion) {
+        startParticleSimulation();
+      }
+    });
   }
 
   private void showParticleDialog(TestParticle particle, double pixelX, double pixelY) {

@@ -2,7 +2,6 @@ package com.mansoura.efield.view;
 
 import com.mansoura.efield.model.OriginMode;
 import javafx.geometry.Insets;
-import javafx.scene.control.Label;
 import javafx.scene.control.RadioButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.VBox;
