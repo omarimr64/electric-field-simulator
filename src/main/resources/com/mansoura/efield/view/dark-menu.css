@@ -1,0 +1,43 @@
+.context-menu {
+  -fx-background-color: #1f1f23;
+  -fx-background-insets: 0;
+  -fx-background-radius: 8;
+  -fx-border-color: #3f3f46;
+  -fx-border-width: 1;
+  -fx-border-radius: 8;
+  -fx-padding: 6;
+  -fx-focus-color: transparent;
+  -fx-faint-focus-color: transparent;
+  -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 16, 0, 0, 6);
+}
+
+.menu-item {
+  -fx-background-color: transparent;
+  -fx-background-radius: 5;
+  -fx-padding: 6 12 6 12;
+  -fx-cursor: hand;
+}
+
+.menu-item > .label {
+  -fx-text-fill: #e4e4e7;
+  -fx-font-size: 12px;
+  -fx-font-weight: normal;
+}
+
+.menu-item:focused {
+  -fx-background-color: #27272a;
+  -fx-background-radius: 5;
+}
+
+.menu-item:focused > .label {
+  -fx-text-fill: #ffffff;
+}
+
+.separator-menu-item {
+  -fx-padding: 4 0 4 0;
+}
+
+.separator-menu-item .line {
+  -fx-border-color: #3f3f46;
+  -fx-border-width: 1 0 0 0;
+}
