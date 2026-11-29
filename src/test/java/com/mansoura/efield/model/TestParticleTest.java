@@ -49,4 +49,36 @@ public class TestParticleTest extends TestCase {
     first.setName("Proton Alpha");
     assertEquals("Proton Alpha", first.getName());
   }
+
+  public void testProtonFactoryUsesPositiveChargeHeavierMassAndResettableNames() {
+    TestParticle.resetGeneratedParticleCounters();
+    TestParticle first = TestParticle.createProton(new Vector(0, 0), new Vector(0, 0));
+    TestParticle second = new TestParticle(new Vector(0, 0), new Vector(0, 0),
+        TestParticle.ELEMENTARY_CHARGE_COULOMBS, TestParticle.PROTON_MASS_KG,
+        "p⁺", Color.web("#f87171"));
+
+    assertEquals("Proton 1", first.getName());
+    assertEquals("Proton 2", second.getName());
+    assertTrue(first.getCharge() > 0.0);
+    assertTrue(first.getMass() > TestParticle.ELECTRON_MASS_KG);
+
+    FieldEngine engine = new FieldEngine();
+    engine.addParticle(first);
+    engine.clearParticles();
+    assertEquals("Proton 1",
+        TestParticle.createProton(new Vector(0, 0), new Vector(0, 0)).getName());
+  }
+
+  public void testGeneralParticleConstructorKeepsProvidedProperties() {
+    TestParticle particle = new TestParticle("Custom", "q", -2.0, 3.0,
+        new Vector(1, 2), new Vector(4, 5), Color.VIOLET);
+
+    assertEquals("Custom", particle.getName());
+    assertEquals("q", particle.getSymbol());
+    assertEquals(-2.0, particle.getCharge(), 0.0);
+    assertEquals(3.0, particle.getMass(), 0.0);
+    assertEquals(1.0, particle.getPosition().getX(), 0.0);
+    assertEquals(4.0, particle.getVelocity().getX(), 0.0);
+    assertEquals(Color.VIOLET, particle.getTrailColor());
+  }
 }

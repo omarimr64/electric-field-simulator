@@ -11,11 +11,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class TestParticle {
 
   public static final double PARTICLE_SCALE = 1e12;
-  public static final double ELECTRON_CHARGE_COULOMBS = -1.602e-19 * PARTICLE_SCALE;
+  public static final double ELEMENTARY_CHARGE_COULOMBS = 1.602e-19 * PARTICLE_SCALE;
+  public static final double ELECTRON_CHARGE_COULOMBS = -ELEMENTARY_CHARGE_COULOMBS;
   public static final double ELECTRON_MASS_KG = 9.109e-31 * PARTICLE_SCALE;
+  public static final double PROTON_MASS_KG = ELECTRON_MASS_KG * 24.0;
   public static final double TIME_SCALE = 1e-7;
   public static final int MAX_TRAIL_POSITIONS = 55;
   private static final Map<String, AtomicInteger> TYPE_NAME_COUNTERS = new ConcurrentHashMap<>();
+  private static final AtomicInteger protonCounter = new AtomicInteger();
+  private static final AtomicInteger customParticleCounter = new AtomicInteger();
 
   private Vector position;
   private Vector velocity;
@@ -30,30 +34,49 @@ public class TestParticle {
 
   public TestParticle(Vector position, Vector velocity, double charge, double mass,
       String symbol, Color trailColor) {
-    this(position, velocity, charge, mass, symbol, trailColor, getDefaultTypeName(symbol));
+    this(generatedName(getDefaultTypeName(symbol)), symbol, charge, mass, position, velocity, trailColor);
   }
 
   public TestParticle(Vector position, Vector velocity, double charge, double mass,
       String symbol, Color trailColor, String typeName) {
-    if (position == null || velocity == null || symbol == null || trailColor == null
-        || typeName == null || typeName.isBlank()
-        || !Double.isFinite(charge) || !Double.isFinite(mass) || mass <= 0.0) {
+    this(generatedName(typeName), symbol, charge, mass, position, velocity, trailColor);
+  }
+
+  public TestParticle(String name, String symbol, double effectiveCharge, double effectiveMass,
+      Vector position, Vector initialVelocity, Color color) {
+    if (name == null || name.isBlank() || symbol == null || symbol.isBlank() || color == null
+        || position == null || initialVelocity == null || !Double.isFinite(effectiveCharge)
+        || !Double.isFinite(effectiveMass) || effectiveMass <= 0.0) {
       throw new IllegalArgumentException("Particle properties must be valid and mass must be positive.");
     }
     this.position = position;
-    this.velocity = velocity;
+    this.velocity = initialVelocity;
     this.acceleration = new Vector(0, 0);
-    this.charge = charge;
-    this.mass = mass;
+    this.charge = effectiveCharge;
+    this.mass = effectiveMass;
     this.symbol = symbol;
-    this.trailColor = trailColor;
-    name = nextName(typeName.trim());
+    this.trailColor = color;
+    this.name = name.trim();
     trail.addLast(position);
   }
 
   public static TestParticle createElectron(Vector position, Vector initialVelocity) {
     return new TestParticle(position, initialVelocity, ELECTRON_CHARGE_COULOMBS,
         ELECTRON_MASS_KG, "e⁻", Color.web("#38bdf8"), "Electron");
+  }
+
+  public static TestParticle createProton(Vector position, Vector initialVelocity) {
+    return new TestParticle(nextProtonName(), "p⁺", ELEMENTARY_CHARGE_COULOMBS,
+        PROTON_MASS_KG, position, initialVelocity, Color.web("#f87171"));
+  }
+
+  public static String nextCustomParticleName() {
+    return "Particle " + customParticleCounter.incrementAndGet();
+  }
+
+  public static void resetGeneratedParticleCounters() {
+    protonCounter.set(0);
+    customParticleCounter.set(0);
   }
 
   public Vector getPosition() {
@@ -175,5 +198,19 @@ public class TestParticle {
         .computeIfAbsent(typeName, key -> new AtomicInteger())
         .incrementAndGet();
     return typeName + " " + number;
+  }
+
+  private static String generatedName(String typeName) {
+    if (typeName == null || typeName.isBlank()) {
+      throw new IllegalArgumentException("Particle type name must not be blank.");
+    }
+    String normalizedTypeName = typeName.trim();
+    return "Proton".equals(normalizedTypeName)
+        ? nextProtonName()
+        : nextName(normalizedTypeName);
+  }
+
+  private static String nextProtonName() {
+    return "Proton " + protonCounter.incrementAndGet();
   }
 }

@@ -300,6 +300,7 @@ public class FieldEngine {
 
   public void clearParticles() {
     particles.clear();
+    TestParticle.resetGeneratedParticleCounters();
   }
 
   public Vector calculateNetField(Vector point) {

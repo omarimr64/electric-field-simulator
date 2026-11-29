@@ -36,6 +36,8 @@ public class TopNavBar extends HBox {
   private final MenuItem negativeChargeItem;
   private final MenuItem customChargeItem;
   private final MenuItem launchElectronItem;
+  private final MenuItem launchProtonItem;
+  private final MenuItem customParticleItem;
 
   public TopNavBar() {
     setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -84,12 +86,16 @@ public class TopNavBar extends HBox {
     negativeChargeItem = new MenuItem("Negative Charge (-)");
     customChargeItem = new MenuItem("Custom Charge...");
     launchElectronItem = new MenuItem("Electron (e⁻)");
+    launchProtonItem = new MenuItem("Proton (p⁺)");
+    customParticleItem = new MenuItem("Custom Particle...");
     ContextMenu addMenu = new ContextMenu(
         positiveChargeItem,
         negativeChargeItem,
         customChargeItem,
         new SeparatorMenuItem(),
-        launchElectronItem);
+        launchElectronItem,
+        launchProtonItem,
+        customParticleItem);
     addMenu.setStyle("-fx-background-color: #1f1f23; -fx-background-radius: 8; "
         + "-fx-border-color: #3f3f46; -fx-border-width: 1; -fx-border-radius: 8; "
         + "-fx-padding: 6; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
@@ -145,8 +151,8 @@ public class TopNavBar extends HBox {
     timeScaleReadout = new Label();
     timeScaleReadout.setFont(Font.font("Monospaced", 9));
     timeScaleReadout.setTextFill(Color.web("#e4e4e7"));
-    timeScaleSlider.valueProperty().addListener((observable, oldValue, newValue) ->
-        updateTimeScaleReadout(newValue.doubleValue()));
+    timeScaleSlider.valueProperty()
+        .addListener((observable, oldValue, newValue) -> updateTimeScaleReadout(newValue.doubleValue()));
     timeScaleResetButton.setOnAction(event -> timeScaleSlider.setValue(1.0));
     updateTimeScaleReadout(timeScaleSlider.getValue());
 
@@ -212,6 +218,14 @@ public class TopNavBar extends HBox {
 
   public MenuItem getLaunchElectronItem() {
     return launchElectronItem;
+  }
+
+  public MenuItem getLaunchProtonItem() {
+    return launchProtonItem;
+  }
+
+  public MenuItem getCustomParticleItem() {
+    return customParticleItem;
   }
 
   public Button getPlayPauseButton() {

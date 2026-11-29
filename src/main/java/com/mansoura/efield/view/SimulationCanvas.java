@@ -48,6 +48,7 @@ public class SimulationCanvas extends Canvas {
   private Vector launchStart;
   private Vector launchCursor;
   private double launchSpeed;
+  private Color launchColor = Color.rgb(56, 189, 248);
   private Vector probePosition;
   private Vector probeField;
   private double probePotential;
@@ -152,15 +153,24 @@ public class SimulationCanvas extends Canvas {
   }
 
   public void setLaunchPreview(Vector start, Vector cursor, double speed) {
+    setLaunchPreview(start, cursor, speed, Color.rgb(56, 189, 248));
+  }
+
+  public void setLaunchPreview(Vector start, Vector cursor, double speed, Color color) {
+    if (color == null) {
+      throw new IllegalArgumentException("Launch preview color must not be null.");
+    }
     launchStart = start;
     launchCursor = cursor;
     launchSpeed = speed;
+    launchColor = color;
   }
 
   public void clearLaunchPreview() {
     launchStart = null;
     launchCursor = null;
     launchSpeed = 0.0;
+    launchColor = Color.rgb(56, 189, 248);
   }
 
   private void drawLaunchPreview(GraphicsContext gc) {
@@ -174,8 +184,8 @@ public class SimulationCanvas extends Canvas {
 
     gc.save();
     try {
-      gc.setStroke(Color.rgb(56, 189, 248, 0.9));
-      gc.setFill(Color.rgb(56, 189, 248, 0.95));
+      gc.setStroke(launchColor.deriveColor(0, 1, 1, 0.9));
+      gc.setFill(launchColor.deriveColor(0, 1, 1, 0.95));
       gc.setLineWidth(2.0);
       gc.setLineCap(StrokeLineCap.ROUND);
       gc.setLineDashes(7.0, 5.0);
