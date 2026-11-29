@@ -93,14 +93,14 @@ public class SimulationCanvas extends Canvas {
   public double getOriginX(double width) {
     return switch (originMode) {
       case CENTER -> width / 2.0;
-      case UP_LEFT, DOWN_LEFT -> 0.0;
-      case UP_RIGHT, DOWN_RIGHT -> width;
+      case CENTER_LEFT, UP_LEFT, DOWN_LEFT -> 0.0;
+      case CENTER_RIGHT, UP_RIGHT, DOWN_RIGHT -> width;
     };
   }
 
   public double getOriginY(double height) {
     return switch (originMode) {
-      case CENTER -> height / 2.0;
+      case CENTER, CENTER_LEFT, CENTER_RIGHT -> height / 2.0;
       case UP_LEFT, UP_RIGHT -> 0.0;
       case DOWN_LEFT, DOWN_RIGHT -> height;
     };
