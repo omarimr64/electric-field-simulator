@@ -3,11 +3,11 @@ package com.mansoura.efield.model;
 
 public class PointCharge {
   private Vector position;
-  private double charge; // in coulombs
+  private double chargeCoulombs;
 
-  public PointCharge(double x, double y, double charge) {
+  public PointCharge(double x, double y, double chargeCoulombs) {
     this.position = new Vector(x, y);
-    this.charge = charge;
+    this.chargeCoulombs = chargeCoulombs;
   }
 
   public Vector getPosition() {
@@ -19,10 +19,10 @@ public class PointCharge {
   }
 
   public double getCharge() {
-    return charge;
+    return chargeCoulombs;
   }
 
-  public void setCharge(double charge) {
-    this.charge = charge;
+  public void setCharge(double chargeCoulombs) {
+    this.chargeCoulombs = chargeCoulombs;
   }
 }

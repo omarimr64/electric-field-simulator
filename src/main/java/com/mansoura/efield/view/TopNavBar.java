@@ -17,6 +17,7 @@ public class TopNavBar extends HBox {
   private final ToggleButton vectorFieldButton;
   private final ToggleButton positiveChargeButton;
   private final ToggleButton negativeChargeButton;
+  private final Button customChargeButton;
   private final Button clearButton;
 
   public TopNavBar() {
@@ -57,13 +58,17 @@ public class TopNavBar extends HBox {
     negativeChargeButton.setStyle("-fx-background-color: #3b82f6; -fx-text-fill: white; "
         + "-fx-font-size: 11px; -fx-background-radius: 4;");
 
+    customChargeButton = new Button("+ Custom");
+    customChargeButton.setStyle("-fx-background-color: #52525b; -fx-text-fill: white; "
+        + "-fx-font-size: 11px; -fx-background-radius: 4;");
+
     clearButton = new Button("Clear");
     clearButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
         + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
         + "-fx-background-radius: 4;");
 
     getChildren().addAll(title, fieldLinesButton, vectorFieldButton, spacer,
-        positiveChargeButton, negativeChargeButton, clearButton);
+        positiveChargeButton, negativeChargeButton, customChargeButton, clearButton);
   }
 
   private void styleToggle(ToggleButton button) {
@@ -93,5 +98,9 @@ public class TopNavBar extends HBox {
 
   public Button getClearBtn() {
     return clearButton;
+  }
+
+  public Button getCustomChargeBtn() {
+    return customChargeButton;
   }
 }

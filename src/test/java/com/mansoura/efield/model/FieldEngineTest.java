@@ -2,6 +2,8 @@ package com.mansoura.efield.model;
 
 import junit.framework.TestCase;
 
+import java.util.List;
+
 public class FieldEngineTest extends TestCase {
 
   public void testElectricPotentialSumsContributionsFromAllCharges() {
@@ -32,5 +34,51 @@ public class FieldEngineTest extends TestCase {
     double potential = engine.calculateElectricPotential(new Vector(1, 0));
 
     assertEquals(-2 * FieldEngine.K * 1e-6, potential, 1e-9);
+  }
+
+  public void testFieldLineCountUsesLogarithmicChargeRatio() {
+    FieldEngine engine = new FieldEngine();
+    PointCharge referenceCharge = new PointCharge(0, 0, 1e-6);
+    PointCharge largerCharge = new PointCharge(1, 0, Math.exp(2) * 1e-6);
+    engine.addCharge(referenceCharge);
+    engine.addCharge(largerCharge);
+
+    assertEquals(FieldEngine.MIN_LINES_PER_CHARGE, engine.getFieldLineCount(referenceCharge));
+    assertEquals(20, engine.getFieldLineCount(largerCharge));
+  }
+
+  public void testFieldLineCountIsCappedForLargeSingleCharge() {
+    FieldEngine engine = new FieldEngine();
+    PointCharge charge = new PointCharge(0, 0, 1000);
+    engine.addCharge(charge);
+
+    assertEquals(FieldEngine.MAX_LINES_PER_CHARGE, engine.getFieldLineCount(charge));
+  }
+
+  public void testFieldSamplingIsCenteredAndIncludesAllQuadrants() {
+    FieldEngine engine = new FieldEngine();
+
+    List<FieldSample> samples = engine.sampleField(0.28, 0.28, 0.28);
+
+    assertEquals(9, samples.size());
+    assertTrue(samples.stream().anyMatch(sample ->
+        sample.position().getX() < 0 && sample.position().getY() > 0));
+    assertTrue(samples.stream().anyMatch(sample ->
+        sample.position().getX() > 0 && sample.position().getY() > 0));
+    assertTrue(samples.stream().anyMatch(sample ->
+        sample.position().getX() < 0 && sample.position().getY() < 0));
+    assertTrue(samples.stream().anyMatch(sample ->
+        sample.position().getX() > 0 && sample.position().getY() < 0));
+    assertTrue(samples.stream().anyMatch(sample ->
+        sample.position().getX() == 0 && sample.position().getY() == 0));
+  }
+
+  public void testFieldLineTracingAllowsNegativeCartesianCoordinates() {
+    FieldEngine engine = new FieldEngine();
+    engine.addCharge(new PointCharge(0, 0, 1e-6));
+
+    List<Vector> path = engine.traceFieldLine(new Vector(-0.1, 0), 0.05, 10, 0.2, 0.2, true);
+
+    assertTrue(path.get(path.size() - 1).getX() < -0.2);
   }
 }

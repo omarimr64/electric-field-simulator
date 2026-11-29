@@ -4,10 +4,12 @@ import com.mansoura.efield.model.FieldEngine;
 import com.mansoura.efield.model.FieldSample;
 import com.mansoura.efield.model.PointCharge;
 import com.mansoura.efield.model.Vector;
+import com.mansoura.efield.view.ChargeDialog;
 import com.mansoura.efield.view.MainView;
 import com.mansoura.efield.view.SimulationCanvas;
 import javafx.scene.Cursor;
 import javafx.scene.input.MouseButton;
+import javafx.stage.Window;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +20,6 @@ public class SimulationController {
   private final MainView view;
 
   private static final double DEFAULT_CHARGE_MAGNITUDE = 1e-6; // 1 microCoulomb
-  private static final int LINES_PER_CHARGE = 32;
   private static final double STEP_SIZE_METERS = 0.004;
   private static final int MAX_STEPS = 4000;
   private static final int MAX_CHARGE_UNITS = 10;
@@ -48,6 +49,15 @@ public class SimulationController {
           updateProbeReading(event.getX(), event.getY());
           refreshView();
           updateCanvasCursor(event.getX(), event.getY(), canvas);
+        }
+        return;
+      }
+
+      if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() >= 2) {
+        PointCharge charge = findChargeAt(event.getX(), event.getY(), canvas);
+        if (charge != null) {
+          showChargeDialog(charge, charge.getPosition().getX(), charge.getPosition().getY(),
+              event.getX(), event.getY());
         }
         return;
       }
@@ -128,6 +138,10 @@ public class SimulationController {
       refreshView();
     });
 
+    view.getCustomChargeBtn().setOnAction(event -> {
+      showChargeDialog(null, 0.0, 0.0, null, null);
+    });
+
     view.getTopNavBar().getFieldLinesButton().setOnAction(event -> refreshView());
     view.getTopNavBar().getVectorFieldButton().setOnAction(event -> refreshView());
     canvas.widthProperty().addListener((observable, oldValue, newValue) -> refreshView());
@@ -136,8 +150,8 @@ public class SimulationController {
 
   private void refreshView() {
     SimulationCanvas canvas = view.getCanvas();
-    double widthMeters = canvas.toMetersX(canvas.getWidth());
-    double heightMeters = canvas.toMetersY(canvas.getHeight());
+    double maxHalfWidth = getMaxHalfWidthMeters(canvas);
+    double maxHalfHeight = getMaxHalfHeightMeters(canvas);
 
     List<List<Vector>> allFieldLines = new ArrayList<>();
 
@@ -147,8 +161,7 @@ public class SimulationController {
 
       boolean isPositive = charge.getCharge() > 0;
       Vector center = charge.getPosition();
-      int linesForCharge = Math.max(1, (int) Math.round(
-          LINES_PER_CHARGE * Math.abs(charge.getCharge()) / DEFAULT_CHARGE_MAGNITUDE));
+      int linesForCharge = engine.getFieldLineCount(charge);
       double seedRadius = SimulationCanvas.getChargeRadiusPx(charge) / SimulationCanvas.PIXELS_PER_METER;
 
       for (int i = 0; i < linesForCharge; i++) {
@@ -157,8 +170,8 @@ public class SimulationController {
             center.getX() + seedRadius * Math.cos(angle),
             center.getY() + seedRadius * Math.sin(angle));
 
-        List<Vector> path = engine.traceFieldLine(seed, STEP_SIZE_METERS, MAX_STEPS, widthMeters, heightMeters,
-            isPositive);
+        List<Vector> path = engine.traceFieldLine(seed, STEP_SIZE_METERS, MAX_STEPS,
+            maxHalfWidth, maxHalfHeight, isPositive);
 
         // Avoid duplicate lines: if traced backward from a negative charge, skip if it
         // started near a positive charge
@@ -172,7 +185,8 @@ public class SimulationController {
 
     currentFieldLines = allFieldLines;
     currentFieldSamples = view.getTopNavBar().isVectorFieldSelected()
-        ? engine.sampleField(widthMeters, heightMeters, canvas.toMetersX(SimulationCanvas.GRID_SPACING_PX))
+        ? engine.sampleField(maxHalfWidth, maxHalfHeight,
+            SimulationCanvas.GRID_SPACING_PX / SimulationCanvas.PIXELS_PER_METER)
         : List.of();
     renderCurrentView();
   }
@@ -182,11 +196,47 @@ public class SimulationController {
         view.getTopNavBar().isVectorFieldSelected());
   }
 
+  private void showChargeDialog(PointCharge existingCharge, double initialX, double initialY,
+      Double probePixelX, Double probePixelY) {
+    SimulationCanvas canvas = view.getCanvas();
+    double maxX = getMaxHalfWidthMeters(canvas);
+    double maxY = getMaxHalfHeightMeters(canvas);
+    Window owner = canvas.getScene() == null ? null : canvas.getScene().getWindow();
+    ChargeDialog dialog = existingCharge == null
+        ? new ChargeDialog(owner, maxX, maxY, initialX, initialY)
+        : new ChargeDialog(owner, maxX, maxY, existingCharge);
+
+    dialog.showAndWaitResult().ifPresent(configuredCharge -> {
+      if (existingCharge == null) {
+        engine.addCharge(configuredCharge);
+      } else {
+        existingCharge.setPosition(configuredCharge.getPosition().getX(),
+            configuredCharge.getPosition().getY());
+        existingCharge.setCharge(configuredCharge.getCharge());
+      }
+      if (probePixelX != null && probePixelY != null) {
+        updateProbeReading(probePixelX, probePixelY);
+      }
+      refreshView();
+      if (probePixelX != null && probePixelY != null) {
+        updateCanvasCursor(probePixelX, probePixelY, canvas);
+      }
+    });
+  }
+
   private void updateProbeReading(double pixelX, double pixelY) {
     SimulationCanvas canvas = view.getCanvas();
     Vector position = new Vector(canvas.toMetersX(pixelX), canvas.toMetersY(pixelY));
     canvas.setProbeReading(position, engine.calculateFieldAt(position),
         engine.calculateElectricPotential(position));
+  }
+
+  private double getMaxHalfWidthMeters(SimulationCanvas canvas) {
+    return Math.max(Math.abs(canvas.toMetersX(0)), Math.abs(canvas.toMetersX(canvas.getWidth())));
+  }
+
+  private double getMaxHalfHeightMeters(SimulationCanvas canvas) {
+    return Math.max(Math.abs(canvas.toMetersY(0)), Math.abs(canvas.toMetersY(canvas.getHeight())));
   }
 
   private void updateCanvasCursor(double pixelX, double pixelY, SimulationCanvas canvas) {

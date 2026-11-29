@@ -36,12 +36,40 @@ public class SimulationCanvas extends Canvas {
       new Stop(0.70, Color.web("#5ec962")),
       new Stop(1.0, Color.web("#fde725")));
 
+  private double originX;
+  private double originY;
+  private boolean originCentered = true;
   private Vector probePosition;
   private Vector probeField;
   private double probePotential;
 
   public SimulationCanvas(double widthPx, double heightPx) {
     super(widthPx, heightPx);
+    originX = widthPx / 2.0;
+    originY = heightPx / 2.0;
+    widthProperty().addListener((observable, oldValue, newValue) -> updateCenteredOrigin());
+    heightProperty().addListener((observable, oldValue, newValue) -> updateCenteredOrigin());
+  }
+
+  public void setOrigin(double originX, double originY) {
+    if (!Double.isFinite(originX) || !Double.isFinite(originY)) {
+      throw new IllegalArgumentException("Origin coordinates must be finite.");
+    }
+    this.originX = originX;
+    this.originY = originY;
+    originCentered = false;
+  }
+
+  public void resetOrigin() {
+    originCentered = true;
+    updateCenteredOrigin();
+  }
+
+  private void updateCenteredOrigin() {
+    if (originCentered) {
+      originX = getWidth() / 2.0;
+      originY = getHeight() / 2.0;
+    }
   }
 
   public void render(List<PointCharge> charges, List<List<Vector>> fieldLines,
@@ -57,6 +85,7 @@ public class SimulationCanvas extends Canvas {
     if (!vectorFieldMode || charges.isEmpty()) {
       drawDotGrid(gc, width, height);
     }
+    drawCoordinateAxes(gc, width, height);
 
     if (vectorFieldMode) {
       drawVectorField(gc, charges, fieldSamples);
@@ -89,11 +118,30 @@ public class SimulationCanvas extends Canvas {
 
   private void drawDotGrid(GraphicsContext gc, double width, double height) {
     gc.setFill(Color.rgb(255, 255, 255, 0.22));
-    for (double y = 0; y <= height; y += GRID_SPACING_PX) {
-      for (double x = 0; x <= width; x += GRID_SPACING_PX) {
+    int verticalSteps = (int) Math.ceil(Math.max(originY, height - originY) / GRID_SPACING_PX);
+    int horizontalSteps = (int) Math.ceil(Math.max(originX, width - originX) / GRID_SPACING_PX);
+    for (int row = -verticalSteps; row <= verticalSteps; row++) {
+      double y = originY + row * GRID_SPACING_PX;
+      if (y < 0 || y > height) {
+        continue;
+      }
+      for (int column = -horizontalSteps; column <= horizontalSteps; column++) {
+        double x = originX + column * GRID_SPACING_PX;
+        if (x < 0 || x > width) {
+          continue;
+        }
         gc.fillOval(x - 1.0, y - 1.0, 2.0, 2.0);
       }
     }
+  }
+
+  private void drawCoordinateAxes(GraphicsContext gc, double width, double height) {
+    gc.setStroke(Color.rgb(255, 255, 255, 0.10));
+    gc.setLineWidth(1.0);
+    gc.strokeLine(originX, 0, originX, height);
+    gc.strokeLine(0, originY, width, originY);
+    gc.setFill(Color.rgb(255, 255, 255, 0.30));
+    gc.fillOval(originX - 2.0, originY - 2.0, 4.0, 4.0);
   }
 
   private void drawFieldLines(GraphicsContext gc, List<List<Vector>> fieldLines) {
@@ -138,7 +186,8 @@ public class SimulationCanvas extends Canvas {
       gc.setStroke(color);
       gc.setFill(color);
       gc.fillOval(x - 1.2, y - 1.2, 2.4, 2.4);
-      drawVectorArrow(gc, x, y, Math.atan2(sample.field().getY(), sample.field().getX()));
+      drawVectorArrow(gc, x, y,
+          Math.atan2(-sample.field().getY(), sample.field().getX()));
     }
     gc.setGlobalAlpha(1.0);
   }
@@ -229,7 +278,6 @@ public class SimulationCanvas extends Canvas {
     double px = toPixelX(charge.getPosition().getX());
     double py = toPixelY(charge.getPosition().getY());
     double radius = getChargeRadiusPx(charge);
-    double chargeUnits = charge.getCharge() / UNIT_CHARGE_COULOMBS;
     boolean isPositive = charge.getCharge() > 0;
 
     gc.setFill(isPositive ? Color.web("#ef4444") : Color.web("#3b82f6"));
@@ -247,9 +295,29 @@ public class SimulationCanvas extends Canvas {
 
     gc.setFill(Color.WHITE);
     gc.setFont(Font.font("Inter", 11));
-    gc.setTextAlign(TextAlignment.LEFT);
-    gc.fillText(String.format(java.util.Locale.ROOT, "%+.0f uC", chargeUnits),
-        px + radius + 5, py);
+    gc.setTextAlign(TextAlignment.CENTER);
+    gc.setTextBaseline(VPos.TOP);
+    gc.fillText(formatChargeLabel(charge.getCharge()), px, py + radius + 5);
+  }
+
+  private String formatChargeLabel(double chargeCoulombs) {
+    double magnitude = Math.abs(chargeCoulombs);
+    double displayValue;
+    String unit;
+    if (magnitude >= 1.0) {
+      displayValue = chargeCoulombs;
+      unit = "C";
+    } else if (magnitude >= 1e-3) {
+      displayValue = chargeCoulombs * 1e3;
+      unit = "mC";
+    } else if (magnitude >= 1e-6) {
+      displayValue = chargeCoulombs * 1e6;
+      unit = "µC";
+    } else {
+      displayValue = chargeCoulombs * 1e9;
+      unit = "nC";
+    }
+    return String.format(java.util.Locale.ROOT, "%+.2g %s", displayValue, unit);
   }
 
   private void drawProbeOverlay(GraphicsContext gc) {
@@ -348,18 +416,18 @@ public class SimulationCanvas extends Canvas {
   }
 
   public double toPixelX(double metersX) {
-    return metersX * PIXELS_PER_METER;
+    return originX + (metersX * PIXELS_PER_METER);
   }
 
   public double toPixelY(double metersY) {
-    return metersY * PIXELS_PER_METER;
+    return originY - (metersY * PIXELS_PER_METER);
   }
 
   public double toMetersX(double pixelsX) {
-    return pixelsX / PIXELS_PER_METER;
+    return (pixelsX - originX) / PIXELS_PER_METER;
   }
 
   public double toMetersY(double pixelsY) {
-    return pixelsY / PIXELS_PER_METER;
+    return (originY - pixelsY) / PIXELS_PER_METER;
   }
 }
