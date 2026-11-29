@@ -21,7 +21,8 @@ import java.util.List;
 
 public class SimulationCanvas extends Canvas {
 
-  public static final double PIXELS_PER_METER = 100.0;
+  public static final double DEFAULT_PIXELS_PER_METER = 100.0;
+  public static final double PIXELS_PER_METER = DEFAULT_PIXELS_PER_METER;
   public static final double CHARGE_RADIUS_PX = 16.0;
   public static final double GRID_SPACING_PX = 28.0;
   private static final double FIELD_LINE_ARROW_SPACING_PX = 100.0;
@@ -39,6 +40,7 @@ public class SimulationCanvas extends Canvas {
       new Stop(1.0, Color.web("#fde725")));
 
   private OriginMode originMode = OriginMode.CENTER;
+  private double pixelsPerMeter = DEFAULT_PIXELS_PER_METER;
   private PointCharge highlightedCharge;
   private Vector probePosition;
   private Vector probeField;
@@ -57,6 +59,21 @@ public class SimulationCanvas extends Canvas {
       throw new IllegalArgumentException("Origin mode must not be null.");
     }
     this.originMode = originMode;
+  }
+
+  public double getPixelsPerMeter() {
+    return pixelsPerMeter;
+  }
+
+  public void setPixelsPerMeter(double pixelsPerMeter) {
+    if (!Double.isFinite(pixelsPerMeter)) {
+      throw new IllegalArgumentException("Pixels per meter must be finite.");
+    }
+    this.pixelsPerMeter = clamp(pixelsPerMeter, 25.0, 2500.0);
+  }
+
+  public boolean isMillimeterMode() {
+    return pixelsPerMeter >= 300.0;
   }
 
   public void setHighlightedCharge(PointCharge charge) {
@@ -161,32 +178,40 @@ public class SimulationCanvas extends Canvas {
       gc.setFill(Color.rgb(228, 228, 231, 0.78));
       gc.setLineWidth(1.0);
 
-      int firstXTick = (int) Math.ceil(-originX / PIXELS_PER_METER);
-      int lastXTick = (int) Math.floor((width - originX) / PIXELS_PER_METER);
+      double unitsPerMeter = isMillimeterMode() ? 1000.0 : 1.0;
+      double tickStep = isMillimeterMode()
+          ? pixelsPerMeter < 700.0 ? 100.0 : pixelsPerMeter < 1400.0 ? 50.0 : 20.0
+          : pixelsPerMeter < 60.0 ? 2.0 : pixelsPerMeter < 180.0 ? 1.0 : 0.5;
+      double tickStepMeters = tickStep / unitsPerMeter;
+      String unitLabel = isMillimeterMode() ? "mm" : "m";
+      int firstXTick = (int) Math.ceil((-originX / pixelsPerMeter) / tickStepMeters);
+      int lastXTick = (int) Math.floor(((width - originX) / pixelsPerMeter) / tickStepMeters);
       for (int tick = firstXTick; tick <= lastXTick; tick++) {
         if (tick == 0) {
           continue;
         }
-        double x = originX + tick * PIXELS_PER_METER;
+        double tickValue = tick * tickStep;
+        double x = originX + tick * tickStepMeters * pixelsPerMeter;
         gc.strokeLine(x, originY - 4, x, originY + 4);
         double labelY = originY <= 18 ? originY + 6 : originY - 16;
         labelY = clamp(labelY, 0, Math.max(0, height - 12));
         double labelX = clamp(x, 20, Math.max(20, width - 20));
-        gc.fillText(tick + " m", labelX, labelY);
+        gc.fillText(formatAxisTick(tickValue, unitLabel), labelX, labelY);
       }
 
-      int firstYTick = (int) Math.ceil((originY - height) / PIXELS_PER_METER);
-      int lastYTick = (int) Math.floor(originY / PIXELS_PER_METER);
+      int firstYTick = (int) Math.ceil(((originY - height) / pixelsPerMeter) / tickStepMeters);
+      int lastYTick = (int) Math.floor((originY / pixelsPerMeter) / tickStepMeters);
       gc.setTextAlign(originX < 36 ? TextAlignment.LEFT : TextAlignment.RIGHT);
       for (int tick = firstYTick; tick <= lastYTick; tick++) {
         if (tick == 0) {
           continue;
         }
-        double y = originY - tick * PIXELS_PER_METER;
+        double tickValue = tick * tickStep;
+        double y = originY - tick * tickStepMeters * pixelsPerMeter;
         gc.strokeLine(originX - 4, y, originX + 4, y);
         double labelX = originX < 36 ? originX + 8 : originX - 8;
         double labelY = clamp(y - 6, 0, Math.max(0, height - 12));
-        gc.fillText(tick + " m", labelX, labelY);
+        gc.fillText(formatAxisTick(tickValue, unitLabel), labelX, labelY);
       }
 
       gc.setFill(Color.web("#f4f4f5"));
@@ -202,6 +227,13 @@ public class SimulationCanvas extends Canvas {
     } finally {
       gc.restore();
     }
+  }
+
+  private String formatAxisTick(double value, String unit) {
+    String formatted = value == Math.rint(value)
+        ? Long.toString((long) value)
+        : String.format(java.util.Locale.ROOT, "%.1f", value);
+    return formatted + unit;
   }
 
   private void drawFieldLines(GraphicsContext gc, List<List<Vector>> fieldLines) {
@@ -439,8 +471,11 @@ public class SimulationCanvas extends Canvas {
     gc.setTextBaseline(VPos.TOP);
     double textX = cardX + 12;
     double textY = cardY + verticalPadding;
-    gc.fillText(String.format(java.util.Locale.ROOT, "Pos: (%.2f m, %.2f m)",
-        probePosition.getX(), probePosition.getY()), textX, textY);
+    double positionScale = isMillimeterMode() ? 1000.0 : 1.0;
+    String positionUnit = isMillimeterMode() ? "mm" : "m";
+    gc.fillText(String.format(java.util.Locale.ROOT, "Pos: (%.2f %s, %.2f %s)",
+      probePosition.getX() * positionScale, positionUnit,
+      probePosition.getY() * positionScale, positionUnit), textX, textY);
     gc.fillText(String.format(java.util.Locale.ROOT, "Ex: %+.3e N/C | Ey: %+.3e N/C",
         probeField.getX(), probeField.getY()), textX, textY + lineHeight);
     gc.fillText(String.format(java.util.Locale.ROOT, "|E|: %.3e N/C",
@@ -451,7 +486,7 @@ public class SimulationCanvas extends Canvas {
 
   private void drawVectorLegend(GraphicsContext gc) {
     double eMax = (FieldEngine.K * UNIT_CHARGE_COULOMBS)
-        / Math.pow(CHARGE_RADIUS_PX / PIXELS_PER_METER, 2);
+        / Math.pow(CHARGE_RADIUS_PX / pixelsPerMeter, 2);
     double panelWidth = 300;
     double panelHeight = 52;
     double margin = 12;
@@ -508,18 +543,18 @@ public class SimulationCanvas extends Canvas {
   }
 
   public double toPixelX(double metersX) {
-    return getOriginX(getWidth()) + (metersX * PIXELS_PER_METER);
+    return getOriginX(getWidth()) + (metersX * pixelsPerMeter);
   }
 
   public double toPixelY(double metersY) {
-    return getOriginY(getHeight()) - (metersY * PIXELS_PER_METER);
+    return getOriginY(getHeight()) - (metersY * pixelsPerMeter);
   }
 
   public double toMetersX(double pixelsX) {
-    return (pixelsX - getOriginX(getWidth())) / PIXELS_PER_METER;
+    return (pixelsX - getOriginX(getWidth())) / pixelsPerMeter;
   }
 
   public double toMetersY(double pixelsY) {
-    return (getOriginY(getHeight()) - pixelsY) / PIXELS_PER_METER;
+    return (getOriginY(getHeight()) - pixelsY) / pixelsPerMeter;
   }
 }

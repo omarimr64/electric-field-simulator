@@ -11,6 +11,7 @@ import com.mansoura.efield.view.OriginDialog;
 import com.mansoura.efield.view.SimulationCanvas;
 import javafx.scene.Cursor;
 import javafx.scene.input.MouseButton;
+import javafx.scene.input.ZoomEvent;
 import javafx.stage.Window;
 
 import java.util.ArrayList;
@@ -122,7 +123,17 @@ public class SimulationController {
 
     canvas.setOnScroll(event -> {
       PointCharge charge = findChargeAt(event.getX(), event.getY(), canvas);
-      if (charge == null || event.getDeltaY() == 0) {
+      if (charge == null) {
+        if (event.getDeltaY() != 0) {
+          double factor = Math.pow(1.0015, event.getDeltaY());
+          canvas.setPixelsPerMeter(canvas.getPixelsPerMeter() * factor);
+          updateProbeReading(event.getX(), event.getY());
+          refreshView();
+        }
+        event.consume();
+        return;
+      }
+      if (event.getDeltaY() == 0) {
         return;
       }
 
@@ -138,6 +149,13 @@ public class SimulationController {
         refreshView();
       }
       updateCanvasCursor(event.getX(), event.getY(), canvas);
+      event.consume();
+    });
+
+    canvas.setOnZoom((ZoomEvent event) -> {
+      canvas.setPixelsPerMeter(canvas.getPixelsPerMeter() * event.getZoomFactor());
+      updateProbeReading(event.getX(), event.getY());
+      refreshView();
       event.consume();
     });
 
@@ -160,8 +178,8 @@ public class SimulationController {
 
   private void refreshView() {
     SimulationCanvas canvas = view.getCanvas();
-    double widthMeters = canvas.getWidth() / SimulationCanvas.PIXELS_PER_METER;
-    double heightMeters = canvas.getHeight() / SimulationCanvas.PIXELS_PER_METER;
+    double widthMeters = canvas.getWidth() / canvas.getPixelsPerMeter();
+    double heightMeters = canvas.getHeight() / canvas.getPixelsPerMeter();
     double maxHalfWidth = getMaxHalfWidthMeters(canvas);
     double maxHalfHeight = getMaxHalfHeightMeters(canvas);
 
@@ -174,7 +192,7 @@ public class SimulationController {
       boolean isPositive = charge.getCharge() > 0;
       Vector center = charge.getPosition();
       int linesForCharge = engine.getFieldLineCount(charge);
-      double seedRadius = SimulationCanvas.getChargeRadiusPx(charge) / SimulationCanvas.PIXELS_PER_METER;
+      double seedRadius = SimulationCanvas.getChargeRadiusPx(charge) / canvas.getPixelsPerMeter();
 
       for (int i = 0; i < linesForCharge; i++) {
         double angle = (2.0 * Math.PI * i) / linesForCharge;
@@ -198,9 +216,9 @@ public class SimulationController {
     currentFieldLines = allFieldLines;
     double minX = canvas.toMetersX(0);
     double minY = canvas.toMetersY(canvas.getHeight());
+    double spacingMeters = SimulationCanvas.GRID_SPACING_PX / canvas.getPixelsPerMeter();
     currentFieldSamples = view.getTopNavBar().isVectorFieldSelected()
-        ? engine.sampleField(minX, minX + widthMeters, minY, minY + heightMeters,
-            SimulationCanvas.GRID_SPACING_PX / SimulationCanvas.PIXELS_PER_METER)
+      ? engine.sampleField(minX, minX + widthMeters, minY, minY + heightMeters, spacingMeters)
         : List.of();
     renderCurrentView();
   }
@@ -287,7 +305,7 @@ public class SimulationController {
 
   private boolean startsNearPositiveCharge(Vector point) {
     for (PointCharge q : engine.getCharges()) {
-      double seedRadius = SimulationCanvas.getChargeRadiusPx(q) / SimulationCanvas.PIXELS_PER_METER;
+      double seedRadius = SimulationCanvas.getChargeRadiusPx(q) / view.getCanvas().getPixelsPerMeter();
       if (q.getCharge() > 0 && point.subtract(q.getPosition()).magnitude() < seedRadius * 1.5) {
         return true;
       }
