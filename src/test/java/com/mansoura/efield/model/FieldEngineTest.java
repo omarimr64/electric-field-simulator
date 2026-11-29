@@ -95,4 +95,41 @@ public class FieldEngineTest extends TestCase {
 
     assertTrue(path.get(path.size() - 1).getX() < -0.2);
   }
+
+  public void testFieldLineTracingUsesActiveParticleField() {
+    FieldEngine engine = new FieldEngine();
+    engine.addParticle(new TestParticle(new Vector(0, 0), new Vector(0, 0),
+        1e-6, 1.0, "test", javafx.scene.paint.Color.CYAN));
+
+    List<Vector> path = engine.traceFieldLine(new Vector(0.3, 0), 0.02, 10, 1.0, 1.0, true);
+
+    assertTrue(path.get(path.size() - 1).getX() > 0.3);
+  }
+
+  public void testFieldLineStopsAtActiveParticleCoreWithoutOvershooting() {
+    FieldEngine engine = new FieldEngine();
+    engine.addCharge(new PointCharge(-1, 0, 1e-6));
+    TestParticle particle = new TestParticle(new Vector(0, 0), new Vector(0, 0),
+        -1e-6, 1.0, "test", javafx.scene.paint.Color.CYAN);
+    engine.addParticle(particle);
+
+    List<Vector> path = engine.traceFieldLine(new Vector(-0.8, 0), 0.05, 100, 2.0, 2.0, true);
+    Vector endpoint = path.get(path.size() - 1);
+
+    assertEquals(FieldEngine.PARTICLE_RADIUS_METERS,
+        endpoint.subtract(particle.getPosition()).magnitude(), 1e-9);
+  }
+
+  public void testParticleDeactivatesWhenItsPathCrossesAChargeCore() {
+    FieldEngine engine = new FieldEngine();
+    engine.addCharge(new PointCharge(0, 0, 1e-6));
+    TestParticle particle = new TestParticle(
+        new Vector(-0.5, 0), new Vector(10, 0), 0.0, 1.0, "test",
+        javafx.scene.paint.Color.CYAN);
+    engine.addParticle(particle);
+
+    engine.stepParticles(0.05);
+
+    assertFalse(particle.isActive());
+  }
 }
