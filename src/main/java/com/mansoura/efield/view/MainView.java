@@ -26,16 +26,8 @@ public class MainView extends BorderPane {
     return canvas;
   }
 
-  public boolean isPositiveSelected() {
-    return topNavBar.isPositiveSelected();
-  }
-
   public Button getClearBtn() {
     return topNavBar.getClearBtn();
-  }
-
-  public Button getCustomChargeBtn() {
-    return topNavBar.getCustomChargeBtn();
   }
 
   public TopNavBar getTopNavBar() {

@@ -2,8 +2,13 @@ package com.mansoura.efield.view;
 
 import com.mansoura.efield.model.OriginMode;
 import javafx.geometry.Insets;
+import javafx.geometry.Side;
+import javafx.scene.Cursor;
 import javafx.scene.control.Button;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.HBox;
@@ -16,16 +21,17 @@ public class TopNavBar extends HBox {
 
   private final ToggleButton fieldLinesButton;
   private final ToggleButton vectorFieldButton;
-  private final ToggleButton positiveChargeButton;
-  private final ToggleButton negativeChargeButton;
   private final Button originButton;
-  private final Button customChargeButton;
+  private final Button addChargeButton;
   private final Button clearButton;
+  private final MenuItem positiveChargeItem;
+  private final MenuItem negativeChargeItem;
+  private final MenuItem customChargeItem;
 
   public TopNavBar() {
     setAlignment(javafx.geometry.Pos.CENTER_LEFT);
     setSpacing(10);
-    setPadding(new Insets(6, 14, 6, 14));
+    setPadding(new Insets(1, 14, 1, 14));
     setMinHeight(38);
     setPrefHeight(38);
     setMaxHeight(38);
@@ -39,7 +45,9 @@ public class TopNavBar extends HBox {
 
     ToggleGroup modeGroup = new ToggleGroup();
     fieldLinesButton = new ToggleButton("Field Lines");
+    fieldLinesButton.setCursor(Cursor.HAND);
     vectorFieldButton = new ToggleButton("Vector Field");
+    vectorFieldButton.setCursor(Cursor.HAND);
     fieldLinesButton.setToggleGroup(modeGroup);
     vectorFieldButton.setToggleGroup(modeGroup);
     fieldLinesButton.setSelected(true);
@@ -47,48 +55,80 @@ public class TopNavBar extends HBox {
     styleToggle(vectorFieldButton);
 
     originButton = new Button("Origin: Center");
+    originButton.setCursor(Cursor.HAND);
     originButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
-      + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
-      + "-fx-background-radius: 4;");
+        + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
+        + "-fx-background-radius: 4;");
 
     Region spacer = new Region();
     HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
 
-    ToggleGroup chargeTypeGroup = new ToggleGroup();
-    positiveChargeButton = new ToggleButton("+ Positive");
-    negativeChargeButton = new ToggleButton("- Negative");
-    positiveChargeButton.setToggleGroup(chargeTypeGroup);
-    negativeChargeButton.setToggleGroup(chargeTypeGroup);
-    positiveChargeButton.setSelected(true);
-    positiveChargeButton.setStyle("-fx-background-color: #ef4444; -fx-text-fill: white; "
-        + "-fx-font-size: 11px; -fx-background-radius: 4;");
-    negativeChargeButton.setStyle("-fx-background-color: #3b82f6; -fx-text-fill: white; "
-        + "-fx-font-size: 11px; -fx-background-radius: 4;");
+    addChargeButton = new Button("+");
+    addChargeButton.setMinSize(34, 34);
+    addChargeButton.setPrefSize(34, 34);
+    addChargeButton.setMaxSize(34, 34);
+    addChargeButton.setCursor(Cursor.HAND);
+    addChargeButton.hoverProperty().addListener((observable, wasHovered, isHovered) -> styleAddButton(isHovered));
+    styleAddButton(false);
 
-    customChargeButton = new Button("+ Custom");
-    customChargeButton.setStyle("-fx-background-color: #52525b; -fx-text-fill: white; "
-        + "-fx-font-size: 11px; -fx-background-radius: 4;");
+    positiveChargeItem = new MenuItem("Positive Charge (+)");
+    negativeChargeItem = new MenuItem("Negative Charge (-)");
+    customChargeItem = new MenuItem("Custom Charge...");
+    ContextMenu addMenu = new ContextMenu(
+        positiveChargeItem,
+        negativeChargeItem,
+        new SeparatorMenuItem(),
+        customChargeItem);
+    addMenu.setStyle("-fx-background-color: #1f1f23; -fx-background-radius: 8; "
+        + "-fx-border-color: #3f3f46; -fx-border-width: 1; -fx-border-radius: 8; "
+        + "-fx-padding: 6; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
+
+    String menuStylesheet = getClass()
+        .getResource("/com/mansoura/efield/view/dark-menu.css").toExternalForm();
+    addMenu.setOnShowing(event -> {
+      if (!addMenu.getScene().getStylesheets().contains(menuStylesheet)) {
+        addMenu.getScene().getStylesheets().add(menuStylesheet);
+      }
+    });
+    addChargeButton.setOnAction(event -> {
+      if (addMenu.isShowing()) {
+        addMenu.hide();
+      } else {
+        addMenu.show(addChargeButton, Side.BOTTOM, 0, 6);
+      }
+    });
 
     clearButton = new Button("Clear");
+    clearButton.setCursor(Cursor.HAND);
     clearButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
         + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
         + "-fx-background-radius: 4;");
 
     getChildren().addAll(title, fieldLinesButton, vectorFieldButton, originButton, spacer,
-        positiveChargeButton, negativeChargeButton, customChargeButton, clearButton);
+        addChargeButton, clearButton);
   }
 
   private void styleToggle(ToggleButton button) {
-    button.setStyle("-fx-background-color: #303037; -fx-text-fill: #d4d4d8; "
-        + "-fx-font-size: 11px; -fx-background-radius: 4;");
-    button.selectedProperty().addListener((observable, wasSelected, isSelected) ->
-        button.setStyle(isSelected
-            ? "-fx-background-color: #52525b; -fx-text-fill: white; -fx-font-size: 11px; -fx-background-radius: 4;"
-            : "-fx-background-color: #303037; -fx-text-fill: #d4d4d8; -fx-font-size: 11px; -fx-background-radius: 4;"));
+    button.selectedProperty()
+        .addListener((observable, wasSelected, isSelected) -> applyToggleStyle(button, isSelected));
+    applyToggleStyle(button, button.isSelected());
   }
 
-  public boolean isPositiveSelected() {
-    return positiveChargeButton.isSelected();
+  private void applyToggleStyle(ToggleButton button, boolean selected) {
+    button.setStyle(selected
+        ? "-fx-background-color: #52525b; -fx-text-fill: white; "
+            + "-fx-font-size: 11px; -fx-background-radius: 4;"
+        : "-fx-background-color: #303037; -fx-text-fill: #d4d4d8; "
+            + "-fx-font-size: 11px; -fx-background-radius: 4;");
+  }
+
+  private void styleAddButton(boolean hovered) {
+    String icon = hovered ? "#f4f4f5" : "#a1a1aa";
+    addChargeButton.setStyle("-fx-background-color: transparent; -fx-background-insets: 0; "
+        + "-fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; "
+        + "-fx-text-fill: " + icon + "; -fx-font-size: 20px; -fx-font-weight: normal; "
+        + "-fx-alignment: center; -fx-focus-color: transparent; "
+        + "-fx-faint-focus-color: transparent;");
   }
 
   public boolean isVectorFieldSelected() {
@@ -107,8 +147,16 @@ public class TopNavBar extends HBox {
     return clearButton;
   }
 
-  public Button getCustomChargeBtn() {
-    return customChargeButton;
+  public MenuItem getPositiveChargeItem() {
+    return positiveChargeItem;
+  }
+
+  public MenuItem getNegativeChargeItem() {
+    return negativeChargeItem;
+  }
+
+  public MenuItem getCustomChargeItem() {
+    return customChargeItem;
   }
 
   public Button getOriginButton() {

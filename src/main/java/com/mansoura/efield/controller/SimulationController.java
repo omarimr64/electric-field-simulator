@@ -9,7 +9,12 @@ import com.mansoura.efield.view.ChargeDialog;
 import com.mansoura.efield.view.MainView;
 import com.mansoura.efield.view.OriginDialog;
 import com.mansoura.efield.view.SimulationCanvas;
+import com.mansoura.efield.view.TopNavBar;
+import javafx.event.EventHandler;
 import javafx.scene.Cursor;
+import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.ZoomEvent;
 import javafx.stage.Window;
@@ -19,6 +24,12 @@ import java.util.List;
 
 public class SimulationController {
 
+  public enum InteractionMode {
+    INSPECT,
+    PLACE_POSITIVE,
+    PLACE_NEGATIVE
+  }
+
   private final FieldEngine engine;
   private final MainView view;
 
@@ -27,10 +38,12 @@ public class SimulationController {
   private static final int MAX_STEPS = 4000;
   private static final int MAX_CHARGE_UNITS = 10;
   private static final double CHARGE_STEP_COULOMBS = DEFAULT_CHARGE_MAGNITUDE;
+  private InteractionMode interactionMode = InteractionMode.INSPECT;
   private PointCharge draggedCharge;
   private boolean chargeWasDragged;
   private List<List<Vector>> currentFieldLines = List.of();
   private List<FieldSample> currentFieldSamples = List.of();
+  private final EventHandler<KeyEvent> sceneKeyHandler = this::handleSceneKeyPressed;
 
   public SimulationController(FieldEngine engine, MainView view) {
     this.engine = engine;
@@ -42,8 +55,20 @@ public class SimulationController {
   private void initHandlers() {
     SimulationCanvas canvas = view.getCanvas();
     canvas.setCursor(Cursor.DEFAULT);
+    canvas.setFocusTraversable(true);
+    canvas.sceneProperty().addListener((observable, oldScene, newScene) -> {
+      if (oldScene != null) {
+        oldScene.removeEventFilter(KeyEvent.KEY_PRESSED, sceneKeyHandler);
+      }
+      if (newScene != null) {
+        newScene.addEventFilter(KeyEvent.KEY_PRESSED, sceneKeyHandler);
+      }
+    });
+    Scene scene = canvas.getScene();
+    if (scene != null) {
+      scene.addEventFilter(KeyEvent.KEY_PRESSED, sceneKeyHandler);
+    }
 
-    // Add charge where the user clicks
     canvas.setOnMouseClicked(event -> {
       if (event.getButton() == MouseButton.SECONDARY) {
         PointCharge charge = findChargeAt(event.getX(), event.getY(), canvas);
@@ -56,7 +81,8 @@ public class SimulationController {
         return;
       }
 
-      if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() >= 2) {
+      if (interactionMode == InteractionMode.INSPECT
+          && event.getButton() == MouseButton.PRIMARY && event.getClickCount() >= 2) {
         PointCharge charge = findChargeAt(event.getX(), event.getY(), canvas);
         if (charge != null) {
           showChargeDialog(charge, charge.getPosition().getX(), charge.getPosition().getY(),
@@ -69,13 +95,21 @@ public class SimulationController {
         chargeWasDragged = false;
         return;
       }
+      if (event.getButton() != MouseButton.PRIMARY || interactionMode == InteractionMode.INSPECT) {
+        return;
+      }
+
       double metersX = canvas.toMetersX(event.getX());
       double metersY = canvas.toMetersY(event.getY());
-      double q = view.isPositiveSelected() ? DEFAULT_CHARGE_MAGNITUDE : -DEFAULT_CHARGE_MAGNITUDE;
+      double q = interactionMode == InteractionMode.PLACE_POSITIVE
+          ? DEFAULT_CHARGE_MAGNITUDE
+          : -DEFAULT_CHARGE_MAGNITUDE;
 
       engine.addCharge(new PointCharge(metersX, metersY, q));
+      interactionMode = InteractionMode.INSPECT;
+      canvas.setCursor(Cursor.DEFAULT);
+      canvas.setHighlightedCharge(null);
       updateProbeReading(event.getX(), event.getY());
-      updateCanvasCursor(event.getX(), event.getY(), canvas);
       refreshView();
     });
 
@@ -92,13 +126,17 @@ public class SimulationController {
 
     canvas.setOnMouseExited(event -> {
       canvas.clearProbeReading();
-      canvas.setHighlightedCharge(draggedCharge);
-      canvas.setCursor(draggedCharge == null ? Cursor.DEFAULT : Cursor.CLOSED_HAND);
+      canvas.setHighlightedCharge(interactionMode == InteractionMode.INSPECT ? draggedCharge : null);
+      canvas.setCursor(interactionMode != InteractionMode.INSPECT
+          ? Cursor.CROSSHAIR
+          : draggedCharge == null ? Cursor.DEFAULT : Cursor.CLOSED_HAND);
       renderCurrentView();
     });
 
     canvas.setOnMousePressed(event -> {
-      draggedCharge = findChargeAt(event.getX(), event.getY(), canvas);
+      draggedCharge = interactionMode == InteractionMode.INSPECT
+          ? findChargeAt(event.getX(), event.getY(), canvas)
+          : null;
       chargeWasDragged = draggedCharge != null;
       updateCanvasCursor(event.getX(), event.getY(), canvas);
       renderCurrentView();
@@ -165,13 +203,21 @@ public class SimulationController {
       refreshView();
     });
 
-    view.getCustomChargeBtn().setOnAction(event -> {
+    TopNavBar topNavBar = view.getTopNavBar();
+    topNavBar.getPositiveChargeItem().setOnAction(event ->
+        activatePlacementMode(InteractionMode.PLACE_POSITIVE));
+    topNavBar.getNegativeChargeItem().setOnAction(event ->
+        activatePlacementMode(InteractionMode.PLACE_NEGATIVE));
+    topNavBar.getCustomChargeItem().setOnAction(event -> {
+      interactionMode = InteractionMode.INSPECT;
+      canvas.setCursor(Cursor.DEFAULT);
+      canvas.setHighlightedCharge(null);
       showChargeDialog(null, 0.0, 0.0, null, null);
     });
 
-    view.getTopNavBar().getFieldLinesButton().setOnAction(event -> refreshView());
-    view.getTopNavBar().getVectorFieldButton().setOnAction(event -> refreshView());
-    view.getTopNavBar().getOriginButton().setOnAction(event -> showOriginDialog());
+    topNavBar.getFieldLinesButton().setOnAction(event -> refreshView());
+    topNavBar.getVectorFieldButton().setOnAction(event -> refreshView());
+    topNavBar.getOriginButton().setOnAction(event -> showOriginDialog());
     canvas.widthProperty().addListener((observable, oldValue, newValue) -> refreshView());
     canvas.heightProperty().addListener((observable, oldValue, newValue) -> refreshView());
   }
@@ -239,6 +285,28 @@ public class SimulationController {
         view.getTopNavBar().isVectorFieldSelected());
   }
 
+  private void activatePlacementMode(InteractionMode mode) {
+    interactionMode = mode;
+    draggedCharge = null;
+    chargeWasDragged = false;
+    SimulationCanvas canvas = view.getCanvas();
+    canvas.setHighlightedCharge(null);
+    canvas.setCursor(Cursor.CROSSHAIR);
+    canvas.requestFocus();
+    renderCurrentView();
+  }
+
+  private void handleSceneKeyPressed(KeyEvent event) {
+    if (event.getCode() == KeyCode.ESCAPE && interactionMode != InteractionMode.INSPECT) {
+      interactionMode = InteractionMode.INSPECT;
+      SimulationCanvas canvas = view.getCanvas();
+      canvas.setCursor(Cursor.DEFAULT);
+      canvas.setHighlightedCharge(null);
+      renderCurrentView();
+      event.consume();
+    }
+  }
+
   private void showChargeDialog(PointCharge existingCharge, double initialX, double initialY,
       Double probePixelX, Double probePixelY) {
     SimulationCanvas canvas = view.getCanvas();
@@ -281,6 +349,12 @@ public class SimulationController {
   }
 
   private void updateCanvasCursor(double pixelX, double pixelY, SimulationCanvas canvas) {
+    if (interactionMode != InteractionMode.INSPECT) {
+      canvas.setHighlightedCharge(null);
+      canvas.setCursor(Cursor.CROSSHAIR);
+      return;
+    }
+
     PointCharge chargeUnderPointer = draggedCharge == null
         ? findChargeAt(pixelX, pixelY, canvas)
         : draggedCharge;
