@@ -10,6 +10,7 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.StrokeLineCap;
 import javafx.scene.text.Font;
@@ -39,6 +40,7 @@ public class SimulationCanvas extends Canvas {
   private double originX;
   private double originY;
   private boolean originCentered = true;
+  private PointCharge highlightedCharge;
   private Vector probePosition;
   private Vector probeField;
   private double probePotential;
@@ -63,6 +65,10 @@ public class SimulationCanvas extends Canvas {
   public void resetOrigin() {
     originCentered = true;
     updateCenteredOrigin();
+  }
+
+  public void setHighlightedCharge(PointCharge charge) {
+    highlightedCharge = charge;
   }
 
   private void updateCenteredOrigin() {
@@ -279,25 +285,57 @@ public class SimulationCanvas extends Canvas {
     double py = toPixelY(charge.getPosition().getY());
     double radius = getChargeRadiusPx(charge);
     boolean isPositive = charge.getCharge() > 0;
+    double chargeUnits = Math.abs(charge.getCharge()) / UNIT_CHARGE_COULOMBS;
+    double haloRadius = CHARGE_RADIUS_PX * 3.8 * (1.0 + 0.06 * Math.log1p(chargeUnits));
 
-    gc.setFill(isPositive ? Color.web("#ef4444") : Color.web("#3b82f6"));
+    RadialGradient halo = isPositive
+        ? new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.rgb(239, 68, 68, 0.55)),
+            new Stop(0.45, Color.rgb(220, 38, 38, 0.18)),
+            new Stop(1.0, Color.rgb(220, 38, 38, 0.0)))
+        : new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.rgb(59, 130, 246, 0.60)),
+            new Stop(0.45, Color.rgb(37, 99, 235, 0.20)),
+            new Stop(1.0, Color.rgb(37, 99, 235, 0.0)));
+    gc.setFill(halo);
+    gc.fillOval(px - haloRadius, py - haloRadius, haloRadius * 2, haloRadius * 2);
+
+    RadialGradient sphere = isPositive
+        ? new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.web("#fca5a5")),
+            new Stop(0.35, Color.web("#ef4444")),
+            new Stop(1.0, Color.web("#991b1b")))
+        : new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.web("#93c5fd")),
+            new Stop(0.35, Color.web("#2563eb")),
+            new Stop(1.0, Color.web("#1e3a8a")));
+    gc.setFill(sphere);
     gc.fillOval(px - radius, py - radius, radius * 2, radius * 2);
 
+    if (charge == highlightedCharge) {
+      double selectionRadius = radius + 4.0;
+      gc.setStroke(Color.rgb(255, 255, 255, 0.65));
+      gc.setLineWidth(1.0);
+      gc.setLineDashes(3.0, 3.0);
+      gc.strokeOval(px - selectionRadius, py - selectionRadius,
+          selectionRadius * 2, selectionRadius * 2);
+      gc.setLineDashes();
+    }
+
+    double symbolHalfLength = radius * 0.32;
     gc.setStroke(Color.WHITE);
-    gc.setLineWidth(2.0);
-    gc.strokeOval(px - radius, py - radius, radius * 2, radius * 2);
+    gc.setLineWidth(2.2);
+    gc.setLineCap(StrokeLineCap.ROUND);
+    gc.strokeLine(px - symbolHalfLength, py, px + symbolHalfLength, py);
+    if (isPositive) {
+      gc.strokeLine(px, py - symbolHalfLength, px, py + symbolHalfLength);
+    }
 
-    gc.setFill(Color.WHITE);
-    gc.setFont(Font.font("Inter", 18));
-    gc.setTextAlign(TextAlignment.CENTER);
-    gc.setTextBaseline(VPos.CENTER);
-    gc.fillText(isPositive ? "+" : "-", px, py);
-
-    gc.setFill(Color.WHITE);
-    gc.setFont(Font.font("Inter", 11));
+    gc.setFill(Color.web("#e4e4e7"));
+    gc.setFont(Font.font("Inter", 11.5));
     gc.setTextAlign(TextAlignment.CENTER);
     gc.setTextBaseline(VPos.TOP);
-    gc.fillText(formatChargeLabel(charge.getCharge()), px, py + radius + 5);
+    gc.fillText(formatChargeLabel(charge.getCharge()), px, py + radius + 6);
   }
 
   private String formatChargeLabel(double chargeCoulombs) {

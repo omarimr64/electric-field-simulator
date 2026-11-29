@@ -47,8 +47,8 @@ public class SimulationController {
         if (charge != null) {
           engine.removeCharge(charge);
           updateProbeReading(event.getX(), event.getY());
-          refreshView();
           updateCanvasCursor(event.getX(), event.getY(), canvas);
+          refreshView();
         }
         return;
       }
@@ -72,8 +72,8 @@ public class SimulationController {
 
       engine.addCharge(new PointCharge(metersX, metersY, q));
       updateProbeReading(event.getX(), event.getY());
-      refreshView();
       updateCanvasCursor(event.getX(), event.getY(), canvas);
+      refreshView();
     });
 
     canvas.setOnMouseMoved(event -> {
@@ -82,10 +82,14 @@ public class SimulationController {
       renderCurrentView();
     });
 
-    canvas.setOnMouseEntered(event -> updateCanvasCursor(event.getX(), event.getY(), canvas));
+    canvas.setOnMouseEntered(event -> {
+      updateCanvasCursor(event.getX(), event.getY(), canvas);
+      renderCurrentView();
+    });
 
     canvas.setOnMouseExited(event -> {
       canvas.clearProbeReading();
+      canvas.setHighlightedCharge(draggedCharge);
       canvas.setCursor(draggedCharge == null ? Cursor.DEFAULT : Cursor.CLOSED_HAND);
       renderCurrentView();
     });
@@ -93,6 +97,8 @@ public class SimulationController {
     canvas.setOnMousePressed(event -> {
       draggedCharge = findChargeAt(event.getX(), event.getY(), canvas);
       chargeWasDragged = draggedCharge != null;
+      updateCanvasCursor(event.getX(), event.getY(), canvas);
+      renderCurrentView();
     });
 
     canvas.setOnMouseDragged(event -> {
@@ -109,6 +115,7 @@ public class SimulationController {
     canvas.setOnMouseReleased(event -> {
       draggedCharge = null;
       updateCanvasCursor(event.getX(), event.getY(), canvas);
+      renderCurrentView();
     });
 
     canvas.setOnScroll(event -> {
@@ -216,11 +223,9 @@ public class SimulationController {
       }
       if (probePixelX != null && probePixelY != null) {
         updateProbeReading(probePixelX, probePixelY);
-      }
-      refreshView();
-      if (probePixelX != null && probePixelY != null) {
         updateCanvasCursor(probePixelX, probePixelY, canvas);
       }
+      refreshView();
     });
   }
 
@@ -240,10 +245,14 @@ public class SimulationController {
   }
 
   private void updateCanvasCursor(double pixelX, double pixelY, SimulationCanvas canvas) {
+    PointCharge chargeUnderPointer = draggedCharge == null
+        ? findChargeAt(pixelX, pixelY, canvas)
+        : draggedCharge;
+    canvas.setHighlightedCharge(chargeUnderPointer);
     if (draggedCharge != null) {
       canvas.setCursor(Cursor.CLOSED_HAND);
     } else {
-      canvas.setCursor(findChargeAt(pixelX, pixelY, canvas) == null ? Cursor.DEFAULT : Cursor.OPEN_HAND);
+      canvas.setCursor(chargeUnderPointer == null ? Cursor.DEFAULT : Cursor.OPEN_HAND);
     }
   }
 
