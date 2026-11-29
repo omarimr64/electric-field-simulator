@@ -227,7 +227,7 @@ public class SimulationCanvas extends Canvas {
       }
     }
 
-    if (!particle.isActive()) {
+    if (!particle.isActive() && !particle.isCaptured()) {
       return;
     }
 

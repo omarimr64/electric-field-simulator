@@ -14,6 +14,8 @@ public class TestParticleTest extends TestCase {
     assertEquals(1.0, particle.getPosition().getX(), 1e-12);
     assertEquals(2.0, particle.getVelocity().getX(), 1e-12);
     assertEquals(2.0, particle.getAcceleration().getX(), 1e-12);
+    assertEquals(1.0, particle.getElapsedTime(), 1e-12);
+    assertEquals(1.0, particle.getTelemetryHistory().get(0).time(), 1e-12);
   }
 
   public void testTrailIsCappedToRecentPositions() {

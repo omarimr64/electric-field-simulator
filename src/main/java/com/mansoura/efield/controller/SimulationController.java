@@ -47,7 +47,7 @@ public class SimulationController {
   private static final int MAX_CHARGE_UNITS = 10;
   private static final double CHARGE_STEP_COULOMBS = DEFAULT_CHARGE_MAGNITUDE;
   private static final double LAUNCH_VELOCITY_PER_METER = 5e6;
-  private static final long MAX_FRAME_DELTA_NANOS = 33_333_333L;
+  private static final double MAX_FRAME_DELTA_SECONDS = 0.05;
   private InteractionMode interactionMode = InteractionMode.INSPECT;
   private PointCharge draggedCharge;
   private TestParticle draggedParticle;
@@ -71,9 +71,10 @@ public class SimulationController {
         lastParticleFrame = now;
         return;
       }
-      long elapsed = Math.min(now - lastParticleFrame, MAX_FRAME_DELTA_NANOS);
+      double rawDt = (now - lastParticleFrame) / 1_000_000_000.0;
       lastParticleFrame = now;
-      engine.stepParticles(elapsed / 1_000_000_000.0 * TestParticle.TIME_SCALE);
+      rawDt = Math.max(0.0, Math.min(rawDt, MAX_FRAME_DELTA_SECONDS));
+      engine.stepParticles(rawDt * engine.getTimeScale() * TestParticle.TIME_SCALE);
       if (engine.getParticles().stream().noneMatch(TestParticle::isActive)) {
         stopParticleSimulation();
       }
@@ -330,6 +331,7 @@ public class SimulationController {
       sidebarHoveredParticle = particle;
       renderCurrentView();
     });
+    view.getParticleSidebar().setOnParticleSelected(particle -> updateTelemetryView());
     view.getParticleSidebar().setOnParticleNameChanged(particle -> renderCurrentView());
     view.getParticleSidebar().setOnDeleteParticle(this::removeParticle);
     view.getParticleSidebar().setOnClearAll(this::clearAllParticles);
@@ -466,13 +468,16 @@ public class SimulationController {
   }
 
   private void renderCurrentView() {
-    view.getParticleSidebar().updateParticles(engine.getParticles());
+    view.getParticleSidebar().updateParticles(engine.getParticles(),
+        particle -> engine.calculateElectricPotential(particle.getPosition(), particle));
+    updateTelemetryView();
     SimulationCanvas canvas = view.getCanvas();
     TestParticle highlightedParticle = sidebarHoveredParticle != null
         ? sidebarHoveredParticle
         : draggedParticle != null ? draggedParticle : hoveredParticle;
     if (highlightedParticle != null
-        && (!highlightedParticle.isActive() || !engine.getParticles().contains(highlightedParticle))) {
+        && ((!highlightedParticle.isActive() && !highlightedParticle.isCaptured())
+            || !engine.getParticles().contains(highlightedParticle))) {
       highlightedParticle = null;
     }
     canvas.setHighlightedParticle(highlightedParticle);
@@ -481,6 +486,16 @@ public class SimulationController {
     boolean activeParticles = engine.getParticles().stream().anyMatch(TestParticle::isActive);
     view.getTopNavBar().setParticlesActive(activeParticles);
     view.getTopNavBar().setParticlesRunning(particleSimulationRunning);
+  }
+
+  private void updateTelemetryView() {
+    TestParticle selectedParticle = view.getParticleSidebar().getSelectedParticle();
+    double potential = selectedParticle == null
+        ? 0.0
+        : engine.calculateElectricPotential(selectedParticle.getPosition(), selectedParticle);
+    view.getTelemetryBottomBar().setParticle(
+        selectedParticle, potential,
+        selectedParticle == null ? 0.0 : selectedParticle.getElapsedTime());
   }
 
   private void removeParticle(TestParticle particle) {

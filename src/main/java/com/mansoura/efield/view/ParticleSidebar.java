@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.ToDoubleFunction;
 
 public class ParticleSidebar extends VBox {
 
@@ -35,8 +36,10 @@ public class ParticleSidebar extends VBox {
   private final VBox cardsContainer = new VBox(8);
   private final Map<TestParticle, ParticleCard> cards = new IdentityHashMap<>();
   private List<TestParticle> displayedParticles = List.of();
+  private TestParticle selectedParticle;
   private Consumer<TestParticle> onDeleteParticle = particle -> {};
   private Consumer<TestParticle> onParticleHover = particle -> {};
+  private Consumer<TestParticle> onParticleSelected = particle -> {};
   private Consumer<TestParticle> onParticleNameChanged = particle -> {};
   private Runnable onClearAll = () -> {};
 
@@ -87,6 +90,10 @@ public class ParticleSidebar extends VBox {
     onParticleHover = callback == null ? particle -> {} : callback;
   }
 
+  public void setOnParticleSelected(Consumer<TestParticle> callback) {
+    onParticleSelected = callback == null ? particle -> {} : callback;
+  }
+
   public void setOnParticleNameChanged(Consumer<TestParticle> callback) {
     onParticleNameChanged = callback == null ? particle -> {} : callback;
   }
@@ -95,15 +102,26 @@ public class ParticleSidebar extends VBox {
     onClearAll = callback == null ? () -> {} : callback;
   }
 
-  public void updateParticles(List<TestParticle> particles) {
+  public TestParticle getSelectedParticle() {
+    return selectedParticle;
+  }
+
+  public void updateParticles(List<TestParticle> particles,
+      ToDoubleFunction<TestParticle> externalPotentialProvider) {
     List<TestParticle> activeParticles = particles.stream()
-        .filter(TestParticle::isActive)
+        .filter(particle -> particle.isActive() || particle.isCaptured())
         .toList();
     countBadge.setText(Integer.toString(activeParticles.size()));
     clearAllButton.setDisable(particles.isEmpty());
 
     boolean listChanged = !sameParticleOrder(displayedParticles, activeParticles);
+    TestParticle newestParticle = null;
     if (listChanged) {
+      for (TestParticle particle : activeParticles) {
+        if (!displayedParticles.contains(particle)) {
+          newestParticle = particle;
+        }
+      }
       Iterator<TestParticle> iterator = cards.keySet().iterator();
       while (iterator.hasNext()) {
         if (!activeParticles.contains(iterator.next())) {
@@ -119,7 +137,31 @@ public class ParticleSidebar extends VBox {
     }
 
     for (TestParticle particle : activeParticles) {
-      cards.get(particle).update();
+      cards.get(particle).update(externalPotentialProvider.applyAsDouble(particle));
+    }
+
+    if (newestParticle != null) {
+      selectParticle(newestParticle);
+    } else if (selectedParticle == null || !activeParticles.contains(selectedParticle)) {
+      selectParticle(activeParticles.isEmpty() ? null : activeParticles.get(activeParticles.size() - 1));
+    } else {
+      applySelectionStyles();
+    }
+  }
+
+  private void selectParticle(TestParticle particle) {
+    if (selectedParticle == particle) {
+      applySelectionStyles();
+      return;
+    }
+    selectedParticle = particle;
+    applySelectionStyles();
+    onParticleSelected.accept(particle);
+  }
+
+  private void applySelectionStyles() {
+    for (ParticleCard card : cards.values()) {
+      card.applyCardStyle(card.root.isHover());
     }
   }
 
@@ -141,9 +183,11 @@ public class ParticleSidebar extends VBox {
     private final Circle statusDot = new Circle(4);
     private final Label symbolLabel = new Label();
     private final Label nameLabel = new Label();
+    private final Label capturedBadge = new Label("Captured");
     private final TextField nameField = new TextField();
     private final Label speedLabel = new Label();
     private final Label positionLabel = new Label();
+    private final Label potentialLabel = new Label();
     private boolean editingName;
 
     private ParticleCard(TestParticle particle) {
@@ -159,6 +203,10 @@ public class ParticleSidebar extends VBox {
         event.consume();
         beginNameEdit();
       });
+      capturedBadge.setStyle("-fx-background-color: #3b2b13; -fx-text-fill: #fbbf24; "
+          + "-fx-font-size: 9px; -fx-background-radius: 4; -fx-padding: 2 5;");
+      capturedBadge.setManaged(false);
+      capturedBadge.setVisible(false);
 
       nameField.setStyle("-fx-background-color: #27272a; -fx-control-inner-background: #27272a; "
           + "-fx-text-fill: #f4f4f5; -fx-padding: 3 5; "
@@ -193,16 +241,18 @@ public class ParticleSidebar extends VBox {
       Region identitySpacer = new Region();
       HBox.setHgrow(identitySpacer, Priority.ALWAYS);
       HBox identity = new HBox(5, statusDot, symbolLabel, nameLabel, nameField,
-          identitySpacer, deleteButton);
+          capturedBadge, identitySpacer, deleteButton);
       identity.setAlignment(Pos.CENTER_LEFT);
       speedLabel.setFont(Font.font("Monospaced", 12.5));
       positionLabel.setFont(Font.font("Monospaced", 12.5));
+      potentialLabel.setFont(Font.font("Monospaced", 12.5));
       speedLabel.setTextFill(Color.web("#d4d4d8"));
       positionLabel.setTextFill(Color.web("#a1a1aa"));
+      potentialLabel.setTextFill(Color.web("#4ade80"));
       root.setPadding(new Insets(10, 12, 10, 12));
       root.setStyle("-fx-background-color: #1f1f23; -fx-border-color: #3f3f46; "
           + "-fx-border-width: 1; -fx-border-radius: 6; -fx-background-radius: 6;");
-      root.getChildren().addAll(identity, speedLabel, positionLabel);
+      root.getChildren().addAll(identity, speedLabel, positionLabel, potentialLabel);
       root.setOnMouseEntered(event -> {
         applyCardStyle(true);
         onParticleHover.accept(particle);
@@ -211,19 +261,37 @@ public class ParticleSidebar extends VBox {
         applyCardStyle(false);
         onParticleHover.accept(null);
       });
-      update();
+      root.setOnMouseClicked(event -> {
+        selectParticle(particle);
+      });
     }
 
-    private void update() {
+    private void update(double externalPotential) {
       statusDot.setFill(particle.getTrailColor());
       symbolLabel.setText(particle.getSymbol());
       if (!editingName) {
         nameLabel.setText(particle.getName());
       }
+      capturedBadge.setManaged(particle.isCaptured());
+      capturedBadge.setVisible(particle.isCaptured());
+      nameLabel.setMaxWidth(particle.isCaptured() ? 100.0 : 145.0);
+      nameField.setMaxWidth(particle.isCaptured() ? 85.0 : 132.0);
       speedLabel.setText(String.format(Locale.ROOT, "|v| %.2e m/s",
           particle.getVelocity().magnitude()));
       positionLabel.setText(String.format(Locale.ROOT, "x %.3f, y %.3f m",
           particle.getPosition().getX(), particle.getPosition().getY()));
+      potentialLabel.setText(formatPotential(externalPotential));
+    }
+
+    private String formatPotential(double potential) {
+      double magnitude = Math.abs(potential);
+      if (magnitude >= 1_000.0) {
+        return String.format(Locale.ROOT, "V: %+.2f kV", potential / 1_000.0);
+      }
+      if (magnitude > 0.0 && magnitude < 1.0) {
+        return String.format(Locale.ROOT, "V: %+.2f mV", potential * 1_000.0);
+      }
+      return String.format(Locale.ROOT, "V: %+.2f V", potential);
     }
 
     private void beginNameEdit() {
@@ -255,11 +323,11 @@ public class ParticleSidebar extends VBox {
     }
 
     private void applyCardStyle(boolean hovered) {
-      root.setStyle(hovered
-          ? "-fx-background-color: #242429; -fx-border-color: #52525b; "
-              + "-fx-border-width: 1; -fx-border-radius: 6; -fx-background-radius: 6;"
-          : "-fx-background-color: #1f1f23; -fx-border-color: #3f3f46; "
-              + "-fx-border-width: 1; -fx-border-radius: 6; -fx-background-radius: 6;");
+      boolean selected = selectedParticle == particle;
+      String border = selected ? "#3b82f6" : hovered ? "#52525b" : "#3f3f46";
+      root.setStyle("-fx-background-color: " + (hovered ? "#242429" : "#1f1f23")
+          + "; -fx-border-color: " + border + "; "
+          + "-fx-border-width: 1; -fx-border-radius: 6; -fx-background-radius: 6;");
     }
   }
 }
