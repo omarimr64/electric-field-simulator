@@ -23,6 +23,18 @@ public class FieldEngine {
 
   private final List<PointCharge> charges = new ArrayList<>();
   private final List<TestParticle> particles = new ArrayList<>();
+  private double timeScale = 1.0;
+
+  public double getTimeScale() {
+    return timeScale;
+  }
+
+  public void setTimeScale(double scale) {
+    if (!Double.isFinite(scale)) {
+      throw new IllegalArgumentException("Time scale must be finite.");
+    }
+    timeScale = Math.max(0.1, Math.min(5.0, scale));
+  }
 
   public void addCharge(PointCharge charge) {
     charges.add(charge);
@@ -33,6 +45,10 @@ public class FieldEngine {
   }
 
   public void clear() {
+    clearCharges();
+  }
+
+  public void clearCharges() {
     charges.clear();
   }
 
@@ -274,6 +290,10 @@ public class FieldEngine {
     particles.add(particle);
   }
 
+  public void removeParticle(TestParticle particle) {
+    particles.remove(particle);
+  }
+
   public List<TestParticle> getParticles() {
     return Collections.unmodifiableList(particles);
   }
@@ -291,10 +311,25 @@ public class FieldEngine {
         PARTICLE_QUERY_EXCLUSION_METERS, 0.0);
   }
 
-  public void stepParticles(double dt) {
-    if (!Double.isFinite(dt) || dt < 0.0) {
+  public void stepParticles(double rawDt) {
+    if (!Double.isFinite(rawDt) || rawDt < 0.0) {
       throw new IllegalArgumentException("Particle timestep must be finite and non-negative.");
     }
+    double effectiveDt = rawDt * timeScale;
+    if (!Double.isFinite(effectiveDt)) {
+      throw new IllegalArgumentException("Scaled particle timestep must be finite.");
+    }
+    if (effectiveDt == 0.0) {
+      return;
+    }
+    int substeps = timeScale > 1.0 ? (int) Math.ceil(timeScale) : 1;
+    double substepDt = effectiveDt / substeps;
+    for (int step = 0; step < substeps; step++) {
+      stepParticlesOnce(substepDt);
+    }
+  }
+
+  private void stepParticlesOnce(double dt) {
     List<TestParticle> activeParticles = particles.stream().filter(TestParticle::isActive).toList();
     Map<TestParticle, Vector> currentPositions = new IdentityHashMap<>();
     for (TestParticle particle : activeParticles) {

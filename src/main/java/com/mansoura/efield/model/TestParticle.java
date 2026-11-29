@@ -4,6 +4,9 @@ import javafx.scene.paint.Color;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class TestParticle {
 
@@ -12,6 +15,7 @@ public class TestParticle {
   public static final double ELECTRON_MASS_KG = 9.109e-31 * PARTICLE_SCALE;
   public static final double TIME_SCALE = 1e-7;
   public static final int MAX_TRAIL_POSITIONS = 55;
+  private static final Map<String, AtomicInteger> TYPE_NAME_COUNTERS = new ConcurrentHashMap<>();
 
   private Vector position;
   private Vector velocity;
@@ -21,11 +25,18 @@ public class TestParticle {
   private final String symbol;
   private final Color trailColor;
   private final Deque<Vector> trail = new ArrayDeque<>();
+  private String name;
   private boolean active = true;
 
   public TestParticle(Vector position, Vector velocity, double charge, double mass,
       String symbol, Color trailColor) {
+    this(position, velocity, charge, mass, symbol, trailColor, getDefaultTypeName(symbol));
+  }
+
+  public TestParticle(Vector position, Vector velocity, double charge, double mass,
+      String symbol, Color trailColor, String typeName) {
     if (position == null || velocity == null || symbol == null || trailColor == null
+        || typeName == null || typeName.isBlank()
         || !Double.isFinite(charge) || !Double.isFinite(mass) || mass <= 0.0) {
       throw new IllegalArgumentException("Particle properties must be valid and mass must be positive.");
     }
@@ -36,12 +47,13 @@ public class TestParticle {
     this.mass = mass;
     this.symbol = symbol;
     this.trailColor = trailColor;
+    name = nextName(typeName.trim());
     trail.addLast(position);
   }
 
   public static TestParticle createElectron(Vector position, Vector initialVelocity) {
     return new TestParticle(position, initialVelocity, ELECTRON_CHARGE_COULOMBS,
-        ELECTRON_MASS_KG, "e⁻", Color.web("#38bdf8"));
+        ELECTRON_MASS_KG, "e⁻", Color.web("#38bdf8"), "Electron");
   }
 
   public Vector getPosition() {
@@ -66,6 +78,17 @@ public class TestParticle {
 
   public String getSymbol() {
     return symbol;
+  }
+
+  public String getName() {
+    return name;
+  }
+
+  public void setName(String name) {
+    if (name == null || name.isBlank()) {
+      throw new IllegalArgumentException("Particle name must not be blank.");
+    }
+    this.name = name.trim();
   }
 
   public Color getTrailColor() {
@@ -135,5 +158,22 @@ public class TestParticle {
         || !Double.isFinite(netField.getX()) || !Double.isFinite(netField.getY())) {
       throw new IllegalArgumentException("Particle timestep and field must be finite and valid.");
     }
+  }
+
+  private static String getDefaultTypeName(String symbol) {
+    if ("e⁻".equals(symbol)) {
+      return "Electron";
+    }
+    if ("p⁺".equals(symbol)) {
+      return "Proton";
+    }
+    return "Test Particle";
+  }
+
+  private static String nextName(String typeName) {
+    int number = TYPE_NAME_COUNTERS
+        .computeIfAbsent(typeName, key -> new AtomicInteger())
+        .incrementAndGet();
+    return typeName + " " + number;
   }
 }

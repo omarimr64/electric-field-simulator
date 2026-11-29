@@ -132,4 +132,26 @@ public class FieldEngineTest extends TestCase {
 
     assertFalse(particle.isActive());
   }
+
+  public void testTimeScaleIsClampedToSupportedRange() {
+    FieldEngine engine = new FieldEngine();
+
+    engine.setTimeScale(0.01);
+    assertEquals(0.1, engine.getTimeScale(), 0.0);
+    engine.setTimeScale(8.0);
+    assertEquals(5.0, engine.getTimeScale(), 0.0);
+  }
+
+  public void testParticleStepUsesTimeScaleWithSubsteps() {
+    FieldEngine engine = new FieldEngine();
+    TestParticle particle = new TestParticle(
+        new Vector(0, 0), new Vector(1, 0), 0.0, 1.0, "test",
+        javafx.scene.paint.Color.CYAN);
+    engine.addParticle(particle);
+    engine.setTimeScale(2.0);
+
+    engine.stepParticles(0.5);
+
+    assertEquals(1.0, particle.getPosition().getX(), 1e-12);
+  }
 }

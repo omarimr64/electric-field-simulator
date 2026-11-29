@@ -33,6 +33,20 @@ public class TestParticleTest extends TestCase {
 
     assertTrue(electron.getCharge() < 0);
     assertEquals("e⁻", electron.getSymbol());
+    assertTrue(electron.getName().startsWith("Electron "));
     assertEquals(3.0, electron.getVelocity().getX(), 0.0);
+  }
+
+  public void testParticleNamesAreSequentialPerExplicitType() {
+    TestParticle first = new TestParticle(
+        new Vector(0, 0), new Vector(0, 0), 1.0, 1.0, "p⁺", Color.RED, "Proton");
+    TestParticle second = new TestParticle(
+        new Vector(0, 0), new Vector(0, 0), 1.0, 1.0, "p⁺", Color.RED, "Proton");
+    int firstNumber = Integer.parseInt(first.getName().substring("Proton ".length()));
+    int secondNumber = Integer.parseInt(second.getName().substring("Proton ".length()));
+
+    assertEquals(firstNumber + 1, secondNumber);
+    first.setName("Proton Alpha");
+    assertEquals("Proton Alpha", first.getName());
   }
 }

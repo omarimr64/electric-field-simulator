@@ -49,6 +49,7 @@ public class SimulationController {
   private PointCharge draggedCharge;
   private TestParticle draggedParticle;
   private TestParticle hoveredParticle;
+  private TestParticle sidebarHoveredParticle;
   private boolean chargeWasDragged;
   private boolean particleWasDragged;
   private boolean launchingParticle;
@@ -312,13 +313,19 @@ public class SimulationController {
       event.consume();
     });
 
-    // Clear all charges
-    view.getClearBtn().setOnAction(event -> {
-      engine.clear();
-      refreshView();
-    });
+    view.getClearBtn().setOnAction(event -> clearScene());
 
     TopNavBar topNavBar = view.getTopNavBar();
+    topNavBar.getTimeScaleSlider().setValue(engine.getTimeScale());
+    topNavBar.getTimeScaleSlider().valueProperty().addListener((observable, oldValue, newValue) ->
+        engine.setTimeScale(newValue.doubleValue()));
+    view.getParticleSidebar().setOnParticleHover(particle -> {
+      sidebarHoveredParticle = particle;
+      renderCurrentView();
+    });
+    view.getParticleSidebar().setOnParticleNameChanged(particle -> renderCurrentView());
+    view.getParticleSidebar().setOnDeleteParticle(this::removeParticle);
+    view.getParticleSidebar().setOnClearAll(this::clearAllParticles);
     topNavBar.getPositiveChargeItem().setOnAction(event ->
         activatePlacementMode(InteractionMode.PLACE_POSITIVE));
     topNavBar.getNegativeChargeItem().setOnAction(event ->
@@ -343,14 +350,6 @@ public class SimulationController {
       }
       renderCurrentView();
     });
-    topNavBar.getClearParticlesButton().setOnAction(event -> {
-      stopParticleSimulation();
-      engine.clearParticles();
-      hoveredParticle = null;
-      view.getCanvas().setHighlightedParticle(null);
-      refreshView();
-    });
-
     topNavBar.getFieldLinesButton().setOnAction(event -> refreshView());
     topNavBar.getVectorFieldButton().setOnAction(event -> refreshView());
     topNavBar.getOriginButton().setOnAction(event -> showOriginDialog());
@@ -446,12 +445,70 @@ public class SimulationController {
   }
 
   private void renderCurrentView() {
-    view.getCanvas().render(engine.getCharges(), currentFieldLines, currentFieldSamples,
+    view.getParticleSidebar().updateParticles(engine.getParticles());
+    SimulationCanvas canvas = view.getCanvas();
+    TestParticle highlightedParticle = sidebarHoveredParticle != null
+        ? sidebarHoveredParticle
+        : draggedParticle != null ? draggedParticle : hoveredParticle;
+    if (highlightedParticle != null
+        && (!highlightedParticle.isActive() || !engine.getParticles().contains(highlightedParticle))) {
+      highlightedParticle = null;
+    }
+    canvas.setHighlightedParticle(highlightedParticle);
+    canvas.render(engine.getCharges(), currentFieldLines, currentFieldSamples,
         view.getTopNavBar().isVectorFieldSelected(), engine.getParticles());
-    boolean particlesPresent = !engine.getParticles().isEmpty();
     boolean activeParticles = engine.getParticles().stream().anyMatch(TestParticle::isActive);
-    view.getTopNavBar().setParticlesPresent(particlesPresent, activeParticles);
+    view.getTopNavBar().setParticlesActive(activeParticles);
     view.getTopNavBar().setParticlesRunning(particleSimulationRunning);
+  }
+
+  private void removeParticle(TestParticle particle) {
+    engine.removeParticle(particle);
+    if (draggedParticle == particle) {
+      draggedParticle = null;
+    }
+    if (hoveredParticle == particle) {
+      hoveredParticle = null;
+    }
+    if (sidebarHoveredParticle == particle) {
+      sidebarHoveredParticle = null;
+    }
+    if (engine.getParticles().stream().noneMatch(TestParticle::isActive)) {
+      stopParticleSimulation();
+    }
+    refreshView();
+  }
+
+  private void clearAllParticles() {
+    stopParticleSimulation();
+    engine.clearParticles();
+    draggedParticle = null;
+    hoveredParticle = null;
+    sidebarHoveredParticle = null;
+    refreshView();
+  }
+
+  private void clearScene() {
+    stopParticleSimulation();
+    engine.clearCharges();
+    engine.clearParticles();
+    interactionMode = InteractionMode.INSPECT;
+    draggedCharge = null;
+    draggedParticle = null;
+    hoveredParticle = null;
+    sidebarHoveredParticle = null;
+    chargeWasDragged = false;
+    particleWasDragged = false;
+    launchingParticle = false;
+    suppressClickAfterLaunch = false;
+    launchStart = null;
+    launchCursor = null;
+    SimulationCanvas canvas = view.getCanvas();
+    canvas.clearProbeReading();
+    canvas.clearLaunchPreview();
+    canvas.setCursor(Cursor.DEFAULT);
+    canvas.setHighlightedCharge(null);
+    refreshView();
   }
 
   private void activatePlacementMode(InteractionMode mode) {
@@ -483,7 +540,6 @@ public class SimulationController {
       canvas.clearLaunchPreview();
       canvas.setCursor(Cursor.DEFAULT);
       canvas.setHighlightedCharge(null);
-      canvas.setHighlightedParticle(null);
       canvas.setHighlightedParticle(null);
       renderCurrentView();
       event.consume();

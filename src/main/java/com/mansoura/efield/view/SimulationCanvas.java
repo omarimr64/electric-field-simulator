@@ -252,7 +252,7 @@ public class SimulationCanvas extends Canvas {
     gc.setFont(Font.font("Inter", 10));
     gc.setTextAlign(TextAlignment.LEFT);
     gc.setTextBaseline(VPos.CENTER);
-    gc.fillText(particle.getSymbol(), x + radius + 4, y);
+    gc.fillText(particle.getName(), x + radius + 4, y);
   }
 
   public void setProbeReading(Vector position, Vector field, double potential) {
