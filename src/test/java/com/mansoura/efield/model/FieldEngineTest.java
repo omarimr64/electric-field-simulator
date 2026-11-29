@@ -73,6 +73,20 @@ public class FieldEngineTest extends TestCase {
         sample.position().getX() == 0 && sample.position().getY() == 0));
   }
 
+  public void testBoundedFieldSamplingStaysWithinWorldBounds() {
+    FieldEngine engine = new FieldEngine();
+
+    List<FieldSample> samples = engine.sampleField(-0.15, 0.3, -0.3, 0.15, 0.15);
+
+    assertEquals(16, samples.size());
+    assertTrue(samples.stream().allMatch(sample -> sample.position().getX() >= -0.15
+        && sample.position().getX() <= 0.3
+        && sample.position().getY() >= -0.3
+        && sample.position().getY() <= 0.15));
+    assertTrue(samples.stream().anyMatch(sample ->
+        sample.position().getX() == 0 && sample.position().getY() == 0));
+  }
+
   public void testFieldLineTracingAllowsNegativeCartesianCoordinates() {
     FieldEngine engine = new FieldEngine();
     engine.addCharge(new PointCharge(0, 0, 1e-6));

@@ -1,5 +1,6 @@
 package com.mansoura.efield.view;
 
+import com.mansoura.efield.model.OriginMode;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -17,6 +18,7 @@ public class TopNavBar extends HBox {
   private final ToggleButton vectorFieldButton;
   private final ToggleButton positiveChargeButton;
   private final ToggleButton negativeChargeButton;
+  private final Button originButton;
   private final Button customChargeButton;
   private final Button clearButton;
 
@@ -44,6 +46,11 @@ public class TopNavBar extends HBox {
     styleToggle(fieldLinesButton);
     styleToggle(vectorFieldButton);
 
+    originButton = new Button("Origin: Center");
+    originButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
+      + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
+      + "-fx-background-radius: 4;");
+
     Region spacer = new Region();
     HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
 
@@ -67,7 +74,7 @@ public class TopNavBar extends HBox {
         + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
         + "-fx-background-radius: 4;");
 
-    getChildren().addAll(title, fieldLinesButton, vectorFieldButton, spacer,
+    getChildren().addAll(title, fieldLinesButton, vectorFieldButton, originButton, spacer,
         positiveChargeButton, negativeChargeButton, customChargeButton, clearButton);
   }
 
@@ -102,5 +109,13 @@ public class TopNavBar extends HBox {
 
   public Button getCustomChargeBtn() {
     return customChargeButton;
+  }
+
+  public Button getOriginButton() {
+    return originButton;
+  }
+
+  public void setOriginLabel(OriginMode mode) {
+    originButton.setText("Origin: " + mode);
   }
 }

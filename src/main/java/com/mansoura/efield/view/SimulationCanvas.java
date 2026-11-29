@@ -2,6 +2,7 @@ package com.mansoura.efield.view;
 
 import com.mansoura.efield.model.FieldEngine;
 import com.mansoura.efield.model.FieldSample;
+import com.mansoura.efield.model.OriginMode;
 import com.mansoura.efield.model.PointCharge;
 import com.mansoura.efield.model.Vector;
 import javafx.geometry.VPos;
@@ -37,9 +38,7 @@ public class SimulationCanvas extends Canvas {
       new Stop(0.70, Color.web("#5ec962")),
       new Stop(1.0, Color.web("#fde725")));
 
-  private double originX;
-  private double originY;
-  private boolean originCentered = true;
+  private OriginMode originMode = OriginMode.CENTER;
   private PointCharge highlightedCharge;
   private Vector probePosition;
   private Vector probeField;
@@ -47,35 +46,37 @@ public class SimulationCanvas extends Canvas {
 
   public SimulationCanvas(double widthPx, double heightPx) {
     super(widthPx, heightPx);
-    originX = widthPx / 2.0;
-    originY = heightPx / 2.0;
-    widthProperty().addListener((observable, oldValue, newValue) -> updateCenteredOrigin());
-    heightProperty().addListener((observable, oldValue, newValue) -> updateCenteredOrigin());
   }
 
-  public void setOrigin(double originX, double originY) {
-    if (!Double.isFinite(originX) || !Double.isFinite(originY)) {
-      throw new IllegalArgumentException("Origin coordinates must be finite.");
+  public OriginMode getOriginMode() {
+    return originMode;
+  }
+
+  public void setOriginMode(OriginMode originMode) {
+    if (originMode == null) {
+      throw new IllegalArgumentException("Origin mode must not be null.");
     }
-    this.originX = originX;
-    this.originY = originY;
-    originCentered = false;
-  }
-
-  public void resetOrigin() {
-    originCentered = true;
-    updateCenteredOrigin();
+    this.originMode = originMode;
   }
 
   public void setHighlightedCharge(PointCharge charge) {
     highlightedCharge = charge;
   }
 
-  private void updateCenteredOrigin() {
-    if (originCentered) {
-      originX = getWidth() / 2.0;
-      originY = getHeight() / 2.0;
-    }
+  public double getOriginX(double width) {
+    return switch (originMode) {
+      case CENTER -> width / 2.0;
+      case UP_LEFT, DOWN_LEFT -> 0.0;
+      case UP_RIGHT, DOWN_RIGHT -> width;
+    };
+  }
+
+  public double getOriginY(double height) {
+    return switch (originMode) {
+      case CENTER -> height / 2.0;
+      case UP_LEFT, UP_RIGHT -> 0.0;
+      case DOWN_LEFT, DOWN_RIGHT -> height;
+    };
   }
 
   public void render(List<PointCharge> charges, List<List<Vector>> fieldLines,
@@ -91,7 +92,7 @@ public class SimulationCanvas extends Canvas {
     if (!vectorFieldMode || charges.isEmpty()) {
       drawDotGrid(gc, width, height);
     }
-    drawCoordinateAxes(gc, width, height);
+    drawAxes(gc, width, height);
 
     if (vectorFieldMode) {
       drawVectorField(gc, charges, fieldSamples);
@@ -123,6 +124,8 @@ public class SimulationCanvas extends Canvas {
   }
 
   private void drawDotGrid(GraphicsContext gc, double width, double height) {
+    double originX = getOriginX(width);
+    double originY = getOriginY(height);
     gc.setFill(Color.rgb(255, 255, 255, 0.22));
     int verticalSteps = (int) Math.ceil(Math.max(originY, height - originY) / GRID_SPACING_PX);
     int horizontalSteps = (int) Math.ceil(Math.max(originX, width - originX) / GRID_SPACING_PX);
@@ -141,13 +144,64 @@ public class SimulationCanvas extends Canvas {
     }
   }
 
-  private void drawCoordinateAxes(GraphicsContext gc, double width, double height) {
-    gc.setStroke(Color.rgb(255, 255, 255, 0.10));
-    gc.setLineWidth(1.0);
-    gc.strokeLine(originX, 0, originX, height);
-    gc.strokeLine(0, originY, width, originY);
-    gc.setFill(Color.rgb(255, 255, 255, 0.30));
-    gc.fillOval(originX - 2.0, originY - 2.0, 4.0, 4.0);
+  private void drawAxes(GraphicsContext gc, double width, double height) {
+    gc.save();
+    try {
+      double originX = getOriginX(width);
+      double originY = getOriginY(height);
+      gc.setStroke(Color.rgb(255, 255, 255, 0.42));
+      gc.setLineWidth(1.2);
+      gc.strokeLine(originX, 0, originX, height);
+      gc.strokeLine(0, originY, width, originY);
+
+      gc.setFont(Font.font("Inter", 10));
+      gc.setTextBaseline(VPos.TOP);
+      gc.setTextAlign(TextAlignment.CENTER);
+      gc.setStroke(Color.rgb(228, 228, 231, 0.55));
+      gc.setFill(Color.rgb(228, 228, 231, 0.78));
+      gc.setLineWidth(1.0);
+
+      int firstXTick = (int) Math.ceil(-originX / PIXELS_PER_METER);
+      int lastXTick = (int) Math.floor((width - originX) / PIXELS_PER_METER);
+      for (int tick = firstXTick; tick <= lastXTick; tick++) {
+        if (tick == 0) {
+          continue;
+        }
+        double x = originX + tick * PIXELS_PER_METER;
+        gc.strokeLine(x, originY - 4, x, originY + 4);
+        double labelY = originY <= 18 ? originY + 6 : originY - 16;
+        labelY = clamp(labelY, 0, Math.max(0, height - 12));
+        double labelX = clamp(x, 20, Math.max(20, width - 20));
+        gc.fillText(tick + " m", labelX, labelY);
+      }
+
+      int firstYTick = (int) Math.ceil((originY - height) / PIXELS_PER_METER);
+      int lastYTick = (int) Math.floor(originY / PIXELS_PER_METER);
+      gc.setTextAlign(originX < 36 ? TextAlignment.LEFT : TextAlignment.RIGHT);
+      for (int tick = firstYTick; tick <= lastYTick; tick++) {
+        if (tick == 0) {
+          continue;
+        }
+        double y = originY - tick * PIXELS_PER_METER;
+        gc.strokeLine(originX - 4, y, originX + 4, y);
+        double labelX = originX < 36 ? originX + 8 : originX - 8;
+        double labelY = clamp(y - 6, 0, Math.max(0, height - 12));
+        gc.fillText(tick + " m", labelX, labelY);
+      }
+
+      gc.setFill(Color.web("#f4f4f5"));
+      gc.fillOval(originX - 3.5, originY - 3.5, 7.0, 7.0);
+      gc.setStroke(Color.web("#18181b"));
+      gc.setLineWidth(1.0);
+      gc.strokeOval(originX - 3.5, originY - 3.5, 7.0, 7.0);
+      gc.setFill(Color.web("#f4f4f5"));
+      gc.setTextAlign(originX < width / 2.0 ? TextAlignment.LEFT : TextAlignment.RIGHT);
+      double originLabelX = originX < width / 2.0 ? originX + 7 : originX - 7;
+      double originLabelY = originY < height / 2.0 ? originY + 7 : originY - 17;
+      gc.fillText("(0, 0)", originLabelX, clamp(originLabelY, 0, Math.max(0, height - 12)));
+    } finally {
+      gc.restore();
+    }
   }
 
   private void drawFieldLines(GraphicsContext gc, List<List<Vector>> fieldLines) {
@@ -454,18 +508,18 @@ public class SimulationCanvas extends Canvas {
   }
 
   public double toPixelX(double metersX) {
-    return originX + (metersX * PIXELS_PER_METER);
+    return getOriginX(getWidth()) + (metersX * PIXELS_PER_METER);
   }
 
   public double toPixelY(double metersY) {
-    return originY - (metersY * PIXELS_PER_METER);
+    return getOriginY(getHeight()) - (metersY * PIXELS_PER_METER);
   }
 
   public double toMetersX(double pixelsX) {
-    return (pixelsX - originX) / PIXELS_PER_METER;
+    return (pixelsX - getOriginX(getWidth())) / PIXELS_PER_METER;
   }
 
   public double toMetersY(double pixelsY) {
-    return (originY - pixelsY) / PIXELS_PER_METER;
+    return (getOriginY(getHeight()) - pixelsY) / PIXELS_PER_METER;
   }
 }
