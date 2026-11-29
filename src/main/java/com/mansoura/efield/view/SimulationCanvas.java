@@ -1,0 +1,471 @@
+package com.mansoura.efield.view;
+
+import com.mansoura.efield.model.FieldEngine;
+import com.mansoura.efield.model.FieldSample;
+import com.mansoura.efield.model.PointCharge;
+import com.mansoura.efield.model.Vector;
+import javafx.geometry.VPos;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.paint.CycleMethod;
+import javafx.scene.paint.Color;
+import javafx.scene.paint.LinearGradient;
+import javafx.scene.paint.RadialGradient;
+import javafx.scene.paint.Stop;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.text.Font;
+import javafx.scene.text.TextAlignment;
+
+import java.util.List;
+
+public class SimulationCanvas extends Canvas {
+
+  public static final double PIXELS_PER_METER = 100.0;
+  public static final double CHARGE_RADIUS_PX = 16.0;
+  public static final double GRID_SPACING_PX = 28.0;
+  private static final double FIELD_LINE_ARROW_SPACING_PX = 100.0;
+  private static final double VECTOR_ARROW_LENGTH_PX = 18.0;
+  private static final double UNIT_CHARGE_COULOMBS = 1e-6;
+  private static final Color VIRIDIS_INDIGO = Color.rgb(59, 82, 139, 0.72);
+  private static final Color VIRIDIS_TEAL = Color.rgb(33, 145, 140, 0.85);
+  private static final Color VIRIDIS_GREEN = Color.rgb(94, 201, 98, 0.95);
+  private static final Color VIRIDIS_YELLOW = Color.rgb(253, 231, 37, 1.0);
+  private static final LinearGradient VIRIDIS_GRADIENT = new LinearGradient(
+      0, 0, 1, 0, true, CycleMethod.NO_CYCLE,
+      new Stop(0.0, Color.web("#3b528b")),
+      new Stop(0.35, Color.web("#21918c")),
+      new Stop(0.70, Color.web("#5ec962")),
+      new Stop(1.0, Color.web("#fde725")));
+
+  private double originX;
+  private double originY;
+  private boolean originCentered = true;
+  private PointCharge highlightedCharge;
+  private Vector probePosition;
+  private Vector probeField;
+  private double probePotential;
+
+  public SimulationCanvas(double widthPx, double heightPx) {
+    super(widthPx, heightPx);
+    originX = widthPx / 2.0;
+    originY = heightPx / 2.0;
+    widthProperty().addListener((observable, oldValue, newValue) -> updateCenteredOrigin());
+    heightProperty().addListener((observable, oldValue, newValue) -> updateCenteredOrigin());
+  }
+
+  public void setOrigin(double originX, double originY) {
+    if (!Double.isFinite(originX) || !Double.isFinite(originY)) {
+      throw new IllegalArgumentException("Origin coordinates must be finite.");
+    }
+    this.originX = originX;
+    this.originY = originY;
+    originCentered = false;
+  }
+
+  public void resetOrigin() {
+    originCentered = true;
+    updateCenteredOrigin();
+  }
+
+  public void setHighlightedCharge(PointCharge charge) {
+    highlightedCharge = charge;
+  }
+
+  private void updateCenteredOrigin() {
+    if (originCentered) {
+      originX = getWidth() / 2.0;
+      originY = getHeight() / 2.0;
+    }
+  }
+
+  public void render(List<PointCharge> charges, List<List<Vector>> fieldLines,
+      List<FieldSample> fieldSamples, boolean vectorFieldMode) {
+    GraphicsContext gc = getGraphicsContext2D();
+    double width = getWidth();
+    double height = getHeight();
+
+    gc.setGlobalAlpha(1.0);
+    gc.setFill(Color.BLACK);
+    gc.fillRect(0, 0, width, height);
+
+    if (!vectorFieldMode || charges.isEmpty()) {
+      drawDotGrid(gc, width, height);
+    }
+    drawCoordinateAxes(gc, width, height);
+
+    if (vectorFieldMode) {
+      drawVectorField(gc, charges, fieldSamples);
+    } else {
+      drawFieldLines(gc, fieldLines);
+    }
+
+    for (PointCharge charge : charges) {
+      drawCharge(gc, charge);
+    }
+
+    if (vectorFieldMode) {
+      drawVectorLegend(gc);
+    }
+    if (probePosition != null && probeField != null) {
+      drawProbeOverlay(gc);
+    }
+  }
+
+  public void setProbeReading(Vector position, Vector field, double potential) {
+    probePosition = position;
+    probeField = field;
+    probePotential = potential;
+  }
+
+  public void clearProbeReading() {
+    probePosition = null;
+    probeField = null;
+  }
+
+  private void drawDotGrid(GraphicsContext gc, double width, double height) {
+    gc.setFill(Color.rgb(255, 255, 255, 0.22));
+    int verticalSteps = (int) Math.ceil(Math.max(originY, height - originY) / GRID_SPACING_PX);
+    int horizontalSteps = (int) Math.ceil(Math.max(originX, width - originX) / GRID_SPACING_PX);
+    for (int row = -verticalSteps; row <= verticalSteps; row++) {
+      double y = originY + row * GRID_SPACING_PX;
+      if (y < 0 || y > height) {
+        continue;
+      }
+      for (int column = -horizontalSteps; column <= horizontalSteps; column++) {
+        double x = originX + column * GRID_SPACING_PX;
+        if (x < 0 || x > width) {
+          continue;
+        }
+        gc.fillOval(x - 1.0, y - 1.0, 2.0, 2.0);
+      }
+    }
+  }
+
+  private void drawCoordinateAxes(GraphicsContext gc, double width, double height) {
+    gc.setStroke(Color.rgb(255, 255, 255, 0.10));
+    gc.setLineWidth(1.0);
+    gc.strokeLine(originX, 0, originX, height);
+    gc.strokeLine(0, originY, width, originY);
+    gc.setFill(Color.rgb(255, 255, 255, 0.30));
+    gc.fillOval(originX - 2.0, originY - 2.0, 4.0, 4.0);
+  }
+
+  private void drawFieldLines(GraphicsContext gc, List<List<Vector>> fieldLines) {
+    gc.setStroke(Color.web("#38bdf8"));
+    gc.setFill(Color.web("#38bdf8"));
+    gc.setLineWidth(1.5);
+
+    for (List<Vector> path : fieldLines) {
+      if (path.size() < 2) {
+        continue;
+      }
+
+      gc.beginPath();
+      Vector start = path.get(0);
+      gc.moveTo(toPixelX(start.getX()), toPixelY(start.getY()));
+
+      for (int i = 1; i < path.size(); i++) {
+        Vector point = path.get(i);
+        gc.lineTo(toPixelX(point.getX()), toPixelY(point.getY()));
+      }
+      gc.stroke();
+      drawArrowsAlongPath(gc, path);
+    }
+  }
+
+  private void drawVectorField(GraphicsContext gc, List<PointCharge> charges,
+      List<FieldSample> fieldSamples) {
+    gc.setLineWidth(1.4);
+    gc.setLineCap(StrokeLineCap.ROUND);
+    double eHalf = (FieldEngine.K * UNIT_CHARGE_COULOMBS) / Math.pow(1.2, 2);
+    for (FieldSample sample : fieldSamples) {
+      double x = toPixelX(sample.position().getX());
+      double y = toPixelY(sample.position().getY());
+      boolean insideCharge = isInsideCharge(x, y, charges);
+      double magnitude = sample.field().magnitude();
+      if (insideCharge || magnitude == 0.0 || !Double.isFinite(magnitude)) {
+        continue;
+      }
+
+      double intensity = clamp(Math.pow(magnitude / (magnitude + eHalf), 0.65), 0.0, 1.0);
+      Color color = vectorColor(intensity);
+      gc.setStroke(color);
+      gc.setFill(color);
+      gc.fillOval(x - 1.2, y - 1.2, 2.4, 2.4);
+      drawVectorArrow(gc, x, y,
+          Math.atan2(-sample.field().getY(), sample.field().getX()));
+    }
+    gc.setGlobalAlpha(1.0);
+  }
+
+  private Color vectorColor(double intensity) {
+    if (intensity < 0.35) {
+      return VIRIDIS_INDIGO.interpolate(VIRIDIS_TEAL, intensity / 0.35);
+    }
+    if (intensity < 0.70) {
+      return VIRIDIS_TEAL.interpolate(VIRIDIS_GREEN, (intensity - 0.35) / 0.35);
+    }
+    return VIRIDIS_GREEN.interpolate(VIRIDIS_YELLOW, (intensity - 0.70) / 0.30);
+  }
+
+  private void drawVectorArrow(GraphicsContext gc, double tailX, double tailY, double angle) {
+    double tipX = tailX + VECTOR_ARROW_LENGTH_PX * Math.cos(angle);
+    double tipY = tailY + VECTOR_ARROW_LENGTH_PX * Math.sin(angle);
+    double wingLength = 5.0;
+    double wingAngle = Math.toRadians(28);
+
+    double wing1X = tipX - wingLength * Math.cos(angle - wingAngle);
+    double wing1Y = tipY - wingLength * Math.sin(angle - wingAngle);
+    double wing2X = tipX - wingLength * Math.cos(angle + wingAngle);
+    double wing2Y = tipY - wingLength * Math.sin(angle + wingAngle);
+
+    gc.strokeLine(tailX, tailY, tipX, tipY);
+    gc.strokeLine(wing1X, wing1Y, tipX, tipY);
+    gc.strokeLine(wing2X, wing2Y, tipX, tipY);
+  }
+
+  private boolean isInsideCharge(double x, double y, List<PointCharge> charges) {
+    for (PointCharge charge : charges) {
+      double chargeX = toPixelX(charge.getPosition().getX());
+      double chargeY = toPixelY(charge.getPosition().getY());
+      if (Math.hypot(x - chargeX, y - chargeY) < getChargeRadiusPx(charge) + 6.0) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void drawArrowsAlongPath(GraphicsContext gc, List<Vector> path) {
+    double distanceAlongPath = 0.0;
+    double nextArrowDistance = FIELD_LINE_ARROW_SPACING_PX / 2.0;
+    int arrowsDrawn = 0;
+
+    for (int i = 1; i < path.size(); i++) {
+      Vector previous = path.get(i - 1);
+      Vector current = path.get(i);
+      double x1 = toPixelX(previous.getX());
+      double y1 = toPixelY(previous.getY());
+      double x2 = toPixelX(current.getX());
+      double y2 = toPixelY(current.getY());
+      double segmentLength = Math.hypot(x2 - x1, y2 - y1);
+
+      while (segmentLength > 0.0 && distanceAlongPath + segmentLength >= nextArrowDistance) {
+        double segmentOffset = nextArrowDistance - distanceAlongPath;
+        double ratio = segmentOffset / segmentLength;
+        double arrowX = x1 + (x2 - x1) * ratio;
+        double arrowY = y1 + (y2 - y1) * ratio;
+        drawArrowHead(gc, arrowX, arrowY, Math.atan2(y2 - y1, x2 - x1));
+        arrowsDrawn++;
+        nextArrowDistance += FIELD_LINE_ARROW_SPACING_PX;
+      }
+
+      distanceAlongPath += segmentLength;
+    }
+
+    if (arrowsDrawn == 0 && distanceAlongPath > CHARGE_RADIUS_PX * 2.5) {
+      int mid = path.size() / 2;
+      Vector previous = path.get(mid - 1);
+      Vector current = path.get(mid);
+      double x1 = toPixelX(previous.getX());
+      double y1 = toPixelY(previous.getY());
+      double x2 = toPixelX(current.getX());
+      double y2 = toPixelY(current.getY());
+      drawArrowHead(gc, x1, y1, Math.atan2(y2 - y1, x2 - x1));
+    }
+  }
+
+  public static double getChargeRadiusPx(PointCharge charge) {
+    double chargeUnits = Math.abs(charge.getCharge()) / UNIT_CHARGE_COULOMBS;
+    double scale = 1.0 + 0.04 * Math.min(9.0, Math.max(0.0, chargeUnits - 1.0));
+    return CHARGE_RADIUS_PX * scale;
+  }
+
+  private void drawCharge(GraphicsContext gc, PointCharge charge) {
+    double px = toPixelX(charge.getPosition().getX());
+    double py = toPixelY(charge.getPosition().getY());
+    double radius = getChargeRadiusPx(charge);
+    boolean isPositive = charge.getCharge() > 0;
+    double chargeUnits = Math.abs(charge.getCharge()) / UNIT_CHARGE_COULOMBS;
+    double haloRadius = CHARGE_RADIUS_PX * 3.8 * (1.0 + 0.06 * Math.log1p(chargeUnits));
+
+    RadialGradient halo = isPositive
+        ? new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.rgb(239, 68, 68, 0.55)),
+            new Stop(0.45, Color.rgb(220, 38, 38, 0.18)),
+            new Stop(1.0, Color.rgb(220, 38, 38, 0.0)))
+        : new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.rgb(59, 130, 246, 0.60)),
+            new Stop(0.45, Color.rgb(37, 99, 235, 0.20)),
+            new Stop(1.0, Color.rgb(37, 99, 235, 0.0)));
+    gc.setFill(halo);
+    gc.fillOval(px - haloRadius, py - haloRadius, haloRadius * 2, haloRadius * 2);
+
+    RadialGradient sphere = isPositive
+        ? new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.web("#fca5a5")),
+            new Stop(0.35, Color.web("#ef4444")),
+            new Stop(1.0, Color.web("#991b1b")))
+        : new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
+            new Stop(0.0, Color.web("#93c5fd")),
+            new Stop(0.35, Color.web("#2563eb")),
+            new Stop(1.0, Color.web("#1e3a8a")));
+    gc.setFill(sphere);
+    gc.fillOval(px - radius, py - radius, radius * 2, radius * 2);
+
+    if (charge == highlightedCharge) {
+      double selectionRadius = radius + 4.0;
+      gc.setStroke(Color.rgb(255, 255, 255, 0.65));
+      gc.setLineWidth(1.0);
+      gc.setLineDashes(3.0, 3.0);
+      gc.strokeOval(px - selectionRadius, py - selectionRadius,
+          selectionRadius * 2, selectionRadius * 2);
+      gc.setLineDashes();
+    }
+
+    double symbolHalfLength = radius * 0.32;
+    gc.setStroke(Color.WHITE);
+    gc.setLineWidth(2.2);
+    gc.setLineCap(StrokeLineCap.ROUND);
+    gc.strokeLine(px - symbolHalfLength, py, px + symbolHalfLength, py);
+    if (isPositive) {
+      gc.strokeLine(px, py - symbolHalfLength, px, py + symbolHalfLength);
+    }
+
+    gc.setFill(Color.web("#e4e4e7"));
+    gc.setFont(Font.font("Inter", 11.5));
+    gc.setTextAlign(TextAlignment.CENTER);
+    gc.setTextBaseline(VPos.TOP);
+    gc.fillText(formatChargeLabel(charge.getCharge()), px, py + radius + 6);
+  }
+
+  private String formatChargeLabel(double chargeCoulombs) {
+    double magnitude = Math.abs(chargeCoulombs);
+    double displayValue;
+    String unit;
+    if (magnitude >= 1.0) {
+      displayValue = chargeCoulombs;
+      unit = "C";
+    } else if (magnitude >= 1e-3) {
+      displayValue = chargeCoulombs * 1e3;
+      unit = "mC";
+    } else if (magnitude >= 1e-6) {
+      displayValue = chargeCoulombs * 1e6;
+      unit = "µC";
+    } else {
+      displayValue = chargeCoulombs * 1e9;
+      unit = "nC";
+    }
+    return String.format(java.util.Locale.ROOT, "%+.2g %s", displayValue, unit);
+  }
+
+  private void drawProbeOverlay(GraphicsContext gc) {
+    double x = toPixelX(probePosition.getX());
+    double y = toPixelY(probePosition.getY());
+
+    gc.setStroke(Color.rgb(228, 228, 231, 0.75));
+    gc.setLineWidth(1.2);
+    gc.strokeOval(x - 3.5, y - 3.5, 7.0, 7.0);
+
+    int lineCount = 4;
+    double lineHeight = 16.0;
+    double verticalPadding = 10.0;
+    double cardWidth = 350;
+    double cardHeight = verticalPadding * 2 + lineCount * lineHeight;
+    double cardX = 12;
+    double cardY = getHeight() - cardHeight - 12;
+    gc.setFill(Color.rgb(24, 24, 27, 0.85));
+    gc.fillRoundRect(cardX, cardY, cardWidth, cardHeight, 10, 10);
+    gc.setStroke(Color.web("#3f3f46"));
+    gc.setLineWidth(1.0);
+    gc.strokeRoundRect(cardX, cardY, cardWidth, cardHeight, 10, 10);
+
+    gc.setFill(Color.web("#e4e4e7"));
+    gc.setFont(Font.font("Consolas", 13));
+    gc.setTextAlign(TextAlignment.LEFT);
+    gc.setTextBaseline(VPos.TOP);
+    double textX = cardX + 12;
+    double textY = cardY + verticalPadding;
+    gc.fillText(String.format(java.util.Locale.ROOT, "Pos: (%.2f m, %.2f m)",
+        probePosition.getX(), probePosition.getY()), textX, textY);
+    gc.fillText(String.format(java.util.Locale.ROOT, "Ex: %+.3e N/C | Ey: %+.3e N/C",
+        probeField.getX(), probeField.getY()), textX, textY + lineHeight);
+    gc.fillText(String.format(java.util.Locale.ROOT, "|E|: %.3e N/C",
+        probeField.magnitude()), textX, textY + lineHeight * 2);
+    gc.fillText(String.format(java.util.Locale.ROOT, "V: %+.3e V", probePotential),
+        textX, textY + lineHeight * 3);
+  }
+
+  private void drawVectorLegend(GraphicsContext gc) {
+    double eMax = (FieldEngine.K * UNIT_CHARGE_COULOMBS)
+        / Math.pow(CHARGE_RADIUS_PX / PIXELS_PER_METER, 2);
+    double panelWidth = 300;
+    double panelHeight = 52;
+    double margin = 12;
+    double panelX = getWidth() - panelWidth - margin;
+    double panelY = getHeight() - panelHeight - margin;
+    double barX = panelX + 10;
+    double barY = panelY + 10;
+    double barWidth = panelWidth - 20;
+    double barHeight = 8;
+
+    gc.setFill(Color.rgb(24, 24, 27, 0.85));
+    gc.fillRoundRect(panelX, panelY, panelWidth, panelHeight, 8, 8);
+    gc.setStroke(Color.web("#3f3f46"));
+    gc.setLineWidth(1.0);
+    gc.strokeRoundRect(panelX, panelY, panelWidth, panelHeight, 8, 8);
+    gc.setFill(VIRIDIS_GRADIENT);
+    gc.fillRoundRect(barX, barY, barWidth, barHeight, 4, 4);
+
+    gc.setStroke(Color.rgb(255, 255, 255, 0.75));
+    gc.setLineWidth(1.0);
+    gc.strokeLine(barX, barY - 2, barX, barY + barHeight + 2);
+    gc.strokeLine(barX + barWidth / 2, barY - 2,
+        barX + barWidth / 2, barY + barHeight + 2);
+    gc.strokeLine(barX + barWidth, barY - 2,
+        barX + barWidth, barY + barHeight + 2);
+
+    gc.setFill(Color.web("#d4d4d8"));
+    gc.setFont(Font.font("Inter", 12));
+    gc.setTextBaseline(VPos.TOP);
+    gc.setTextAlign(TextAlignment.LEFT);
+    gc.fillText("0", barX, barY + 14);
+    gc.setTextAlign(TextAlignment.CENTER);
+    gc.fillText("E_half", barX + barWidth / 2, barY + 14);
+    gc.setTextAlign(TextAlignment.RIGHT);
+    gc.fillText(String.format(java.util.Locale.ROOT, "≥ E_max: %.2e N/C", eMax),
+        barX + barWidth, barY + 14);
+  }
+
+  private void drawArrowHead(GraphicsContext gc, double x, double y, double angle) {
+    double arrowLength = 8.0;
+    double arrowAngle = Math.toRadians(28);
+
+    double xArrow1 = x - arrowLength * Math.cos(angle - arrowAngle);
+    double yArrow1 = y - arrowLength * Math.sin(angle - arrowAngle);
+    double xArrow2 = x - arrowLength * Math.cos(angle + arrowAngle);
+    double yArrow2 = y - arrowLength * Math.sin(angle + arrowAngle);
+
+    gc.fillPolygon(new double[] { x, xArrow1, xArrow2 },
+        new double[] { y, yArrow1, yArrow2 }, 3);
+  }
+
+  private double clamp(double value, double minimum, double maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
+  }
+
+  public double toPixelX(double metersX) {
+    return originX + (metersX * PIXELS_PER_METER);
+  }
+
+  public double toPixelY(double metersY) {
+    return originY - (metersY * PIXELS_PER_METER);
+  }
+
+  public double toMetersX(double pixelsX) {
+    return (pixelsX - originX) / PIXELS_PER_METER;
+  }
+
+  public double toMetersY(double pixelsY) {
+    return (originY - pixelsY) / PIXELS_PER_METER;
+  }
+}
