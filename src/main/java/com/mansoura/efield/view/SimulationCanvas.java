@@ -35,11 +35,11 @@ public class SimulationCanvas extends Canvas {
   private static final Color VIRIDIS_GREEN = Color.rgb(94, 201, 98, 0.95);
   private static final Color VIRIDIS_YELLOW = Color.rgb(253, 231, 37, 1.0);
   private static final LinearGradient VIRIDIS_GRADIENT = new LinearGradient(
-      0, 0, 1, 0, true, CycleMethod.NO_CYCLE,
-      new Stop(0.0, Color.web("#3b528b")),
-      new Stop(0.35, Color.web("#21918c")),
-      new Stop(0.70, Color.web("#5ec962")),
-      new Stop(1.0, Color.web("#fde725")));
+          0, 0, 1, 0, true, CycleMethod.NO_CYCLE,
+          new Stop(0.0, Color.web("#3b528b")),
+          new Stop(0.35, Color.web("#21918c")),
+          new Stop(0.70, Color.web("#5ec962")),
+          new Stop(1.0, Color.web("#fde725")));
 
   private OriginMode originMode = OriginMode.CENTER;
   private double pixelsPerMeter = DEFAULT_PIXELS_PER_METER;
@@ -108,12 +108,12 @@ public class SimulationCanvas extends Canvas {
   }
 
   public void render(List<PointCharge> charges, List<List<Vector>> fieldLines,
-      List<FieldSample> fieldSamples, boolean vectorFieldMode) {
+                     List<FieldSample> fieldSamples, boolean vectorFieldMode) {
     render(charges, fieldLines, fieldSamples, vectorFieldMode, List.of());
   }
 
   public void render(List<PointCharge> charges, List<List<Vector>> fieldLines,
-      List<FieldSample> fieldSamples, boolean vectorFieldMode, List<TestParticle> particles) {
+                     List<FieldSample> fieldSamples, boolean vectorFieldMode, List<TestParticle> particles) {
     GraphicsContext gc = getGraphicsContext2D();
     double width = getWidth();
     double height = getHeight();
@@ -132,7 +132,7 @@ public class SimulationCanvas extends Canvas {
     } else {
       drawFieldLines(gc, fieldLines);
     }
-
+    drawEquipotentialLines(gc);
     for (PointCharge charge : charges) {
       drawCharge(gc, charge);
     }
@@ -201,7 +201,7 @@ public class SimulationCanvas extends Canvas {
       gc.setTextAlign(TextAlignment.LEFT);
       gc.setTextBaseline(VPos.BOTTOM);
       gc.fillText(String.format(java.util.Locale.ROOT, "v₀: %.2e m/s", launchSpeed),
-          cursorX + 8, cursorY - 8);
+              cursorX + 8, cursorY - 8);
     } finally {
       gc.restore();
     }
@@ -220,7 +220,7 @@ public class SimulationCanvas extends Canvas {
           Vector previous = trail.get(i - 1);
           Vector current = trail.get(i);
           gc.strokeLine(toPixelX(previous.getX()), toPixelY(previous.getY()),
-              toPixelX(current.getX()), toPixelY(current.getY()));
+                  toPixelX(current.getX()), toPixelY(current.getY()));
         }
       } finally {
         gc.restore();
@@ -235,15 +235,15 @@ public class SimulationCanvas extends Canvas {
     double y = toPixelY(particle.getPosition().getY());
     double haloRadius = 14.0;
     gc.setFill(new RadialGradient(0, 0, x, y, haloRadius, false, CycleMethod.NO_CYCLE,
-        new Stop(0, particle.getTrailColor().deriveColor(0, 1, 1, 0.34)),
-        new Stop(1, particle.getTrailColor().deriveColor(0, 1, 1, 0))));
+            new Stop(0, particle.getTrailColor().deriveColor(0, 1, 1, 0.34)),
+            new Stop(1, particle.getTrailColor().deriveColor(0, 1, 1, 0))));
     gc.fillOval(x - haloRadius, y - haloRadius, haloRadius * 2, haloRadius * 2);
 
     double radius = PARTICLE_RADIUS_PX;
     gc.setFill(new RadialGradient(-45, 0.3, x, y, radius, false, CycleMethod.NO_CYCLE,
-        new Stop(0, Color.web("#e0f2fe")),
-        new Stop(0.4, particle.getTrailColor()),
-        new Stop(1, Color.web("#0369a1"))));
+            new Stop(0, Color.web("#e0f2fe")),
+            new Stop(0.4, particle.getTrailColor()),
+            new Stop(1, Color.web("#0369a1"))));
     gc.fillOval(x - radius, y - radius, radius * 2, radius * 2);
     if (particle == highlightedParticle) {
       double selectionRadius = PARTICLE_RADIUS_PX + 4.5;
@@ -253,7 +253,7 @@ public class SimulationCanvas extends Canvas {
         gc.setLineWidth(1.0);
         gc.setLineDashes(3.0, 3.0);
         gc.strokeOval(x - selectionRadius, y - selectionRadius,
-            selectionRadius * 2, selectionRadius * 2);
+                selectionRadius * 2, selectionRadius * 2);
       } finally {
         gc.restore();
       }
@@ -316,8 +316,8 @@ public class SimulationCanvas extends Canvas {
 
       double unitsPerMeter = isMillimeterMode() ? 1000.0 : 1.0;
       double tickStep = isMillimeterMode()
-          ? pixelsPerMeter < 700.0 ? 100.0 : pixelsPerMeter < 1400.0 ? 50.0 : 20.0
-          : pixelsPerMeter < 60.0 ? 2.0 : pixelsPerMeter < 180.0 ? 1.0 : 0.5;
+              ? pixelsPerMeter < 700.0 ? 100.0 : pixelsPerMeter < 1400.0 ? 50.0 : 20.0
+              : pixelsPerMeter < 60.0 ? 2.0 : pixelsPerMeter < 180.0 ? 1.0 : 0.5;
       double tickStepMeters = tickStep / unitsPerMeter;
       String unitLabel = isMillimeterMode() ? "mm" : "m";
       int firstXTick = (int) Math.ceil((-originX / pixelsPerMeter) / tickStepMeters);
@@ -367,8 +367,8 @@ public class SimulationCanvas extends Canvas {
 
   private String formatAxisTick(double value, String unit) {
     String formatted = value == Math.rint(value)
-        ? Long.toString((long) value)
-        : String.format(java.util.Locale.ROOT, "%.1f", value);
+            ? Long.toString((long) value)
+            : String.format(java.util.Locale.ROOT, "%.1f", value);
     return formatted + unit;
   }
 
@@ -396,7 +396,7 @@ public class SimulationCanvas extends Canvas {
   }
 
   private void drawVectorField(GraphicsContext gc, List<PointCharge> charges,
-      List<FieldSample> fieldSamples) {
+                               List<FieldSample> fieldSamples) {
     gc.setLineWidth(1.4);
     gc.setLineCap(StrokeLineCap.ROUND);
     double eHalf = (FieldEngine.K * UNIT_CHARGE_COULOMBS) / Math.pow(1.2, 2);
@@ -415,7 +415,7 @@ public class SimulationCanvas extends Canvas {
       gc.setFill(color);
       gc.fillOval(x - 1.2, y - 1.2, 2.4, 2.4);
       drawVectorArrow(gc, x, y,
-          Math.atan2(-sample.field().getY(), sample.field().getX()));
+              Math.atan2(-sample.field().getY(), sample.field().getX()));
     }
     gc.setGlobalAlpha(1.0);
   }
@@ -511,11 +511,11 @@ public class SimulationCanvas extends Canvas {
     double haloRadius = CHARGE_RADIUS_PX * 3.8 * (1.0 + 0.06 * Math.log1p(chargeUnits));
 
     RadialGradient halo = isPositive
-        ? new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
+            ? new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
             new Stop(0.0, Color.rgb(239, 68, 68, 0.55)),
             new Stop(0.45, Color.rgb(220, 38, 38, 0.18)),
             new Stop(1.0, Color.rgb(220, 38, 38, 0.0)))
-        : new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
+            : new RadialGradient(0, 0, px, py, haloRadius, false, CycleMethod.NO_CYCLE,
             new Stop(0.0, Color.rgb(59, 130, 246, 0.60)),
             new Stop(0.45, Color.rgb(37, 99, 235, 0.20)),
             new Stop(1.0, Color.rgb(37, 99, 235, 0.0)));
@@ -523,11 +523,11 @@ public class SimulationCanvas extends Canvas {
     gc.fillOval(px - haloRadius, py - haloRadius, haloRadius * 2, haloRadius * 2);
 
     RadialGradient sphere = isPositive
-        ? new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
+            ? new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
             new Stop(0.0, Color.web("#fca5a5")),
             new Stop(0.35, Color.web("#ef4444")),
             new Stop(1.0, Color.web("#991b1b")))
-        : new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
+            : new RadialGradient(-45, 0.35, px, py, radius, false, CycleMethod.NO_CYCLE,
             new Stop(0.0, Color.web("#93c5fd")),
             new Stop(0.35, Color.web("#2563eb")),
             new Stop(1.0, Color.web("#1e3a8a")));
@@ -540,7 +540,7 @@ public class SimulationCanvas extends Canvas {
       gc.setLineWidth(1.0);
       gc.setLineDashes(3.0, 3.0);
       gc.strokeOval(px - selectionRadius, py - selectionRadius,
-          selectionRadius * 2, selectionRadius * 2);
+              selectionRadius * 2, selectionRadius * 2);
       gc.setLineDashes();
     }
 
@@ -610,19 +610,19 @@ public class SimulationCanvas extends Canvas {
     double positionScale = isMillimeterMode() ? 1000.0 : 1.0;
     String positionUnit = isMillimeterMode() ? "mm" : "m";
     gc.fillText(String.format(java.util.Locale.ROOT, "Pos: (%.2f %s, %.2f %s)",
-      probePosition.getX() * positionScale, positionUnit,
-      probePosition.getY() * positionScale, positionUnit), textX, textY);
+            probePosition.getX() * positionScale, positionUnit,
+            probePosition.getY() * positionScale, positionUnit), textX, textY);
     gc.fillText(String.format(java.util.Locale.ROOT, "Ex: %+.3e N/C | Ey: %+.3e N/C",
-        probeField.getX(), probeField.getY()), textX, textY + lineHeight);
+            probeField.getX(), probeField.getY()), textX, textY + lineHeight);
     gc.fillText(String.format(java.util.Locale.ROOT, "|E|: %.3e N/C",
-        probeField.magnitude()), textX, textY + lineHeight * 2);
+            probeField.magnitude()), textX, textY + lineHeight * 2);
     gc.fillText(String.format(java.util.Locale.ROOT, "V: %+.3e V", probePotential),
-        textX, textY + lineHeight * 3);
+            textX, textY + lineHeight * 3);
   }
 
   private void drawVectorLegend(GraphicsContext gc) {
     double eMax = (FieldEngine.K * UNIT_CHARGE_COULOMBS)
-        / Math.pow(CHARGE_RADIUS_PX / pixelsPerMeter, 2);
+            / Math.pow(CHARGE_RADIUS_PX / pixelsPerMeter, 2);
     double panelWidth = 300;
     double panelHeight = 52;
     double margin = 12;
@@ -645,9 +645,9 @@ public class SimulationCanvas extends Canvas {
     gc.setLineWidth(1.0);
     gc.strokeLine(barX, barY - 2, barX, barY + barHeight + 2);
     gc.strokeLine(barX + barWidth / 2, barY - 2,
-        barX + barWidth / 2, barY + barHeight + 2);
+            barX + barWidth / 2, barY + barHeight + 2);
     gc.strokeLine(barX + barWidth, barY - 2,
-        barX + barWidth, barY + barHeight + 2);
+            barX + barWidth, barY + barHeight + 2);
 
     gc.setFill(Color.web("#d4d4d8"));
     gc.setFont(Font.font("Inter", 12));
@@ -658,7 +658,7 @@ public class SimulationCanvas extends Canvas {
     gc.fillText("E_half", barX + barWidth / 2, barY + 14);
     gc.setTextAlign(TextAlignment.RIGHT);
     gc.fillText(String.format(java.util.Locale.ROOT, "≥ E_max: %.2e N/C", eMax),
-        barX + barWidth, barY + 14);
+            barX + barWidth, barY + 14);
   }
 
   private void drawArrowHead(GraphicsContext gc, double x, double y, double angle) {
@@ -671,7 +671,7 @@ public class SimulationCanvas extends Canvas {
     double yArrow2 = y - arrowLength * Math.sin(angle + arrowAngle);
 
     gc.fillPolygon(new double[] { x, xArrow1, xArrow2 },
-        new double[] { y, yArrow1, yArrow2 }, 3);
+            new double[] { y, yArrow1, yArrow2 }, 3);
   }
 
   private double clamp(double value, double minimum, double maximum) {
@@ -692,5 +692,33 @@ public class SimulationCanvas extends Canvas {
 
   public double toMetersY(double pixelsY) {
     return (getOriginY(getHeight()) - pixelsY) / pixelsPerMeter;
+  }
+  private List<List<Vector>> equipotentialLines = List.of();
+
+  public void setEquipotentialLines(List<List<Vector>> equipotentialLines) {
+    this.equipotentialLines = equipotentialLines == null ? List.of() : equipotentialLines;
+  }
+
+  private void drawEquipotentialLines(GraphicsContext gc) {
+    if (equipotentialLines == null || equipotentialLines.isEmpty()) {
+      return;
+    }
+    gc.save();
+    try {
+      gc.setStroke(Color.web("#34d399", 0.85));
+      gc.setLineWidth(1.3);
+      gc.setLineDashes(6.0, 4.0);
+      for (List<Vector> segment : equipotentialLines) {
+        if (segment.size() < 2) {
+          continue;
+        }
+        Vector p1 = segment.get(0);
+        Vector p2 = segment.get(1);
+        gc.strokeLine(toPixelX(p1.getX()), toPixelY(p1.getY()),
+                toPixelX(p2.getX()), toPixelY(p2.getY()));
+      }
+    } finally {
+      gc.restore();
+    }
   }
 }

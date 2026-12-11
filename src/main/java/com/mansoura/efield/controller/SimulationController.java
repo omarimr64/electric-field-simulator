@@ -63,6 +63,7 @@ public class SimulationController {
   private boolean particleSimulationRunning;
   private List<List<Vector>> currentFieldLines = List.of();
   private List<FieldSample> currentFieldSamples = List.of();
+  private List<List<Vector>> currentEquipotentialLines = List.of();
   private final EventHandler<KeyEvent> sceneKeyHandler = this::handleSceneKeyPressed;
   private final AnimationTimer particleTimer = new AnimationTimer() {
     @Override
@@ -364,6 +365,7 @@ public class SimulationController {
     });
     topNavBar.getFieldLinesButton().setOnAction(event -> refreshView());
     topNavBar.getVectorFieldButton().setOnAction(event -> refreshView());
+    topNavBar.getEquipotentialButton().setOnAction(event -> refreshView());
     topNavBar.getOriginButton().setOnAction(event -> showOriginDialog());
     canvas.widthProperty().addListener((observable, oldValue, newValue) -> refreshView());
     canvas.heightProperty().addListener((observable, oldValue, newValue) -> refreshView());
@@ -429,6 +431,7 @@ public class SimulationController {
 
     currentFieldLines = allFieldLines;
     updateFieldSamples(canvas);
+    updateEquipotentialLines(canvas);
     renderCurrentView();
   }
 
@@ -481,6 +484,7 @@ public class SimulationController {
       highlightedParticle = null;
     }
     canvas.setHighlightedParticle(highlightedParticle);
+    canvas.setEquipotentialLines(currentEquipotentialLines);
     canvas.render(engine.getCharges(), currentFieldLines, currentFieldSamples,
         view.getTopNavBar().isVectorFieldSelected(), engine.getParticles());
     boolean activeParticles = engine.getParticles().stream().anyMatch(TestParticle::isActive);
@@ -751,5 +755,42 @@ public class SimulationController {
       }
     }
     return false;
+  }
+  private void updateEquipotentialLines(SimulationCanvas canvas) {
+    if (!view.getTopNavBar().isEquipotentialSelected() || engine.getCharges().isEmpty()) {
+      currentEquipotentialLines = List.of();
+      return;
+    }
+    double minX = Math.min(canvas.toMetersX(0), canvas.toMetersX(canvas.getWidth()));
+    double maxX = Math.max(canvas.toMetersX(0), canvas.toMetersX(canvas.getWidth()));
+    double minY = Math.min(canvas.toMetersY(0), canvas.toMetersY(canvas.getHeight()));
+    double maxY = Math.max(canvas.toMetersY(0), canvas.toMetersY(canvas.getHeight()));
+    int cols = 70;
+    int rows = 50;
+    double dx = (maxX - minX) / cols;
+    double dy = (maxY - minY) / rows;
+    double[][] grid = new double[rows + 1][cols + 1];
+    for (int r = 0; r <= rows; r++) {
+      for (int c = 0; c <= cols; c++) {
+        grid[r][c] = engine.calculateElectricPotential(new Vector(minX + c * dx, minY + r * dy));
+      }
+    }
+    double[] levels = {-45000, -25000, -15000, -9000, -4500, 4500, 9000, 15000, 25000, 45000};
+    List<List<Vector>> segments = new ArrayList<>();
+    for (double level : levels) {
+      for (int r = 0; r < rows; r++) {
+        for (int c = 0; c < cols; c++) {
+          double v00 = grid[r][c], v10 = grid[r][c + 1], v11 = grid[r + 1][c + 1], v01 = grid[r + 1][c];
+          double x0 = minX + c * dx, y0 = minY + r * dy;
+          List<Vector> pts = new ArrayList<>(4);
+          if ((v00 - level) * (v10 - level) < 0) pts.add(new Vector(x0 + dx * (level - v00) / (v10 - v00), y0));
+          if ((v10 - level) * (v11 - level) < 0) pts.add(new Vector(x0 + dx, y0 + dy * (level - v10) / (v11 - v10)));
+          if ((v01 - level) * (v11 - level) < 0) pts.add(new Vector(x0 + dx * (level - v01) / (v11 - v01), y0 + dy));
+          if ((v00 - level) * (v01 - level) < 0) pts.add(new Vector(x0, y0 + dy * (level - v00) / (v01 - v00)));
+          if (pts.size() >= 2) segments.add(List.of(pts.get(0), pts.get(1)));
+        }
+      }
+    }
+    currentEquipotentialLines = segments;
   }
 }
