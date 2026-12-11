@@ -25,6 +25,7 @@ public class TopNavBar extends HBox {
 
   private final ToggleButton fieldLinesButton;
   private final ToggleButton vectorFieldButton;
+  private final ToggleButton equipotentialButton;
   private final Button originButton;
   private final Button addChargeButton;
   private final Button clearButton;
@@ -47,8 +48,8 @@ public class TopNavBar extends HBox {
     setPrefHeight(38);
     setMaxHeight(38);
     setStyle("-fx-background-color: #1f1f23; "
-        + "-fx-border-color: transparent transparent #323238 transparent; "
-        + "-fx-border-width: 0 0 1 0;");
+            + "-fx-border-color: transparent transparent #323238 transparent; "
+            + "-fx-border-width: 0 0 1 0;");
 
     Label title = new Label("E-Field Simulator");
     title.setTextFill(Color.WHITE);
@@ -65,11 +66,17 @@ public class TopNavBar extends HBox {
     styleToggle(fieldLinesButton);
     styleToggle(vectorFieldButton);
 
+    equipotentialButton = new ToggleButton("Equipotential");
+    equipotentialButton.setCursor(Cursor.HAND);
+    equipotentialButton.setSelected(false);
+    equipotentialButton.setTooltip(new Tooltip("Show or hide equipotential contour lines"));
+    styleToggle(equipotentialButton);
+
     originButton = new Button("Origin: Center");
     originButton.setCursor(Cursor.HAND);
     originButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
-        + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
-        + "-fx-background-radius: 4;");
+            + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
+            + "-fx-background-radius: 4;");
 
     Region spacer = new Region();
     HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
@@ -89,19 +96,19 @@ public class TopNavBar extends HBox {
     launchProtonItem = new MenuItem("Proton (p⁺)");
     customParticleItem = new MenuItem("Custom Particle...");
     ContextMenu addMenu = new ContextMenu(
-        positiveChargeItem,
-        negativeChargeItem,
-        customChargeItem,
-        new SeparatorMenuItem(),
-        launchElectronItem,
-        launchProtonItem,
-        customParticleItem);
+            positiveChargeItem,
+            negativeChargeItem,
+            customChargeItem,
+            new SeparatorMenuItem(),
+            launchElectronItem,
+            launchProtonItem,
+            customParticleItem);
     addMenu.setStyle("-fx-background-color: #1f1f23; -fx-background-radius: 8; "
-        + "-fx-border-color: #3f3f46; -fx-border-width: 1; -fx-border-radius: 8; "
-        + "-fx-padding: 6; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
+            + "-fx-border-color: #3f3f46; -fx-border-width: 1; -fx-border-radius: 8; "
+            + "-fx-padding: 6; -fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
 
     String menuStylesheet = getClass()
-        .getResource("/com/mansoura/efield/view/dark-menu.css").toExternalForm();
+            .getResource("/com/mansoura/efield/view/dark-menu.css").toExternalForm();
     addMenu.setOnShowing(event -> {
       if (!addMenu.getScene().getStylesheets().contains(menuStylesheet)) {
         addMenu.getScene().getStylesheets().add(menuStylesheet);
@@ -118,15 +125,15 @@ public class TopNavBar extends HBox {
     clearButton = new Button("Clear");
     clearButton.setCursor(Cursor.HAND);
     clearButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
-        + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
-        + "-fx-background-radius: 4;");
+            + "-fx-font-size: 11px; -fx-border-color: #45454d; -fx-border-radius: 4; "
+            + "-fx-background-radius: 4;");
 
-    playPauseButton = new Button("▶");
+    playPauseButton = new Button("▶️");
     playPauseButton.setCursor(Cursor.HAND);
     playPauseButton.setDisable(true);
     playPauseButton.setStyle("-fx-background-color: transparent; -fx-text-fill: #a1a1aa; "
-        + "-fx-font-size: 12px; -fx-border-color: #45454d; -fx-border-radius: 4; "
-        + "-fx-background-radius: 4;");
+            + "-fx-font-size: 12px; -fx-border-color: #45454d; -fx-border-radius: 4; "
+            + "-fx-background-radius: 4;");
 
     timeScaleSlider = new Slider(0.1, 5.0, 1.0);
     timeScaleSlider.setCursor(Cursor.HAND);
@@ -135,7 +142,7 @@ public class TopNavBar extends HBox {
     timeScaleSlider.setMaxWidth(90);
     timeScaleSlider.setTooltip(new Tooltip("Particle simulation time scale"));
     timeScaleSlider.setStyle("-fx-control-inner-background: #27272a; -fx-accent: #3b82f6; "
-        + "-fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
+            + "-fx-focus-color: transparent; -fx-faint-focus-color: transparent;");
     Label timeScaleLabel = new Label("Time");
     timeScaleLabel.setStyle("-fx-text-fill: #a1a1aa; -fx-font-size: 9px;");
 
@@ -145,20 +152,20 @@ public class TopNavBar extends HBox {
     timeScaleResetButton.setCursor(Cursor.HAND);
     timeScaleResetButton.setTooltip(new Tooltip("Reset time scale"));
     timeScaleResetButton.setStyle("-fx-background-color: #27272a; -fx-text-fill: #d4d4d8; "
-        + "-fx-font-size: 9px; -fx-padding: 4 5; -fx-border-color: #3f3f46; "
-        + "-fx-border-radius: 4; -fx-background-radius: 4;");
+            + "-fx-font-size: 9px; -fx-padding: 4 5; -fx-border-color: #3f3f46; "
+            + "-fx-border-radius: 4; -fx-background-radius: 4;");
 
     timeScaleReadout = new Label();
     timeScaleReadout.setFont(Font.font("Monospaced", 9));
     timeScaleReadout.setTextFill(Color.web("#e4e4e7"));
     timeScaleSlider.valueProperty()
-        .addListener((observable, oldValue, newValue) -> updateTimeScaleReadout(newValue.doubleValue()));
+            .addListener((observable, oldValue, newValue) -> updateTimeScaleReadout(newValue.doubleValue()));
     timeScaleResetButton.setOnAction(event -> timeScaleSlider.setValue(1.0));
     updateTimeScaleReadout(timeScaleSlider.getValue());
 
-    getChildren().addAll(title, fieldLinesButton, vectorFieldButton, originButton, spacer,
-        addChargeButton, playPauseButton, timeScaleLabel, timeScaleSlider, timeScaleResetButton,
-        timeScaleReadout, clearButton);
+    getChildren().addAll(title, fieldLinesButton, vectorFieldButton, equipotentialButton,
+            originButton, spacer, addChargeButton, playPauseButton, timeScaleLabel, timeScaleSlider,
+            timeScaleResetButton, timeScaleReadout, clearButton);
   }
 
   private void updateTimeScaleReadout(double scale) {
@@ -167,25 +174,25 @@ public class TopNavBar extends HBox {
 
   private void styleToggle(ToggleButton button) {
     button.selectedProperty()
-        .addListener((observable, wasSelected, isSelected) -> applyToggleStyle(button, isSelected));
+            .addListener((observable, wasSelected, isSelected) -> applyToggleStyle(button, isSelected));
     applyToggleStyle(button, button.isSelected());
   }
 
   private void applyToggleStyle(ToggleButton button, boolean selected) {
     button.setStyle(selected
-        ? "-fx-background-color: #52525b; -fx-text-fill: white; "
+            ? "-fx-background-color: #52525b; -fx-text-fill: white; "
             + "-fx-font-size: 11px; -fx-background-radius: 4;"
-        : "-fx-background-color: #303037; -fx-text-fill: #d4d4d8; "
+            : "-fx-background-color: #303037; -fx-text-fill: #d4d4d8; "
             + "-fx-font-size: 11px; -fx-background-radius: 4;");
   }
 
   private void styleAddButton(boolean hovered) {
     String icon = hovered ? "#f4f4f5" : "#a1a1aa";
     addChargeButton.setStyle("-fx-background-color: transparent; -fx-background-insets: 0; "
-        + "-fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; "
-        + "-fx-text-fill: " + icon + "; -fx-font-size: 20px; -fx-font-weight: normal; "
-        + "-fx-alignment: center; -fx-focus-color: transparent; "
-        + "-fx-faint-focus-color: transparent;");
+            + "-fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; "
+            + "-fx-text-fill: " + icon + "; -fx-font-size: 20px; -fx-font-weight: normal; "
+            + "-fx-alignment: center; -fx-focus-color: transparent; "
+            + "-fx-faint-focus-color: transparent;");
   }
 
   public boolean isVectorFieldSelected() {
@@ -198,6 +205,14 @@ public class TopNavBar extends HBox {
 
   public ToggleButton getVectorFieldButton() {
     return vectorFieldButton;
+  }
+
+  public ToggleButton getEquipotentialButton() {
+    return equipotentialButton;
+  }
+
+  public boolean isEquipotentialSelected() {
+    return equipotentialButton.isSelected();
   }
 
   public Button getClearBtn() {
@@ -241,7 +256,7 @@ public class TopNavBar extends HBox {
   }
 
   public void setParticlesRunning(boolean running) {
-    playPauseButton.setText(running ? "⏸" : "▶");
+    playPauseButton.setText(running ? "⏸" : "▶️");
   }
 
   public Button getOriginButton() {
