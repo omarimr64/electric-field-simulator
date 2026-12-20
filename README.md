@@ -145,6 +145,8 @@ Built by Electronics and Communications Engineering (ECE) students at Mansoura U
 
 - **Adam Zarzora** — [@adamzarzora](https://github.com/adamzarzora)
 
+- **Khalid Waleed** - [@khalid-waleed0](https://github.com/khalid-waleed0)
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
