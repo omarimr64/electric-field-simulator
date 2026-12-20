@@ -2,17 +2,19 @@
 
 An interactive 2D electrostatics simulator built with Java 17 and JavaFX. It visualizes electric field lines and vector fields from arbitrary point charge configurations, simulates charged particle trajectories in real time, and plots live telemetry data.
 
+![Electric Field Simulator Screenshot](docs/screenshot.png)
+
 ## Core Capabilities
 
-* **Field Visualization:** Switch dynamically between **Field Lines** and color-mapped **Vector Field** modes (`E_half` / `E_max` magnitude scale) over a responsive coordinate grid with configurable origin (`Origin: Center`).
+- **Field Visualization:** Switch dynamically between **Field Lines** and color-mapped **Vector Field** modes (`E_half` / `E_max` magnitude scale) over a responsive coordinate grid with configurable origin (`Origin: Center`).
 
-* **Interactive Charge Management:** Place, drag, remove, and resize positive/negative point charges directly on the canvas (including scroll-wheel magnitude adjustment).
+- **Interactive Charge Management:** Place, drag, remove, and resize positive/negative point charges directly on the canvas (including scroll-wheel magnitude adjustment).
 
-* **Particle Dynamics:** Launch electrons, protons, or custom test particles with initial velocity and track live state (active or captured).
+- **Particle Dynamics:** Launch electrons, protons, or custom test particles with initial velocity and track live state (active or captured).
 
-* **Real-Time Telemetry:** Dedicated bottom telemetry panel plotting **Electric Potential** `V(t)`, **Speed** `|v|(t)`, **Acceleration** `|a|(t)`, and **Potential Energy** `U(t)` for the selected particle.
+- **Real-Time Telemetry:** Dedicated bottom telemetry panel plotting **Electric Potential** `V(t)`, **Speed** `|v|(t)`, **Acceleration** `|a|(t)`, and **Potential Energy** `U(t)` for the selected particle.
 
-* **Simulation Controls:** Adjustable time scaling (`0.1x – 5.0x`), play/pause, zoom/viewport navigation, and instant canvas reset.
+- **Simulation Controls:** Adjustable time scaling (`0.1x – 5.0x`), play/pause, zoom/viewport navigation, and instant canvas reset.
 
 ## Architecture & Engineering Highlights
 
@@ -20,21 +22,21 @@ The project follows an **MVC-inspired architecture** that decouples numerical co
 
 ### OOP Design
 
-* **Encapsulation:** Physical entities (`PointCharge`, `TestParticle`, `Vector`) keep internal state private and expose controlled methods for position, velocity, magnitude, and field evaluation.
+- **Encapsulation:** Physical entities (`PointCharge`, `TestParticle`, `Vector`) keep internal state private and expose controlled methods for position, velocity, magnitude, and field evaluation.
 
-* **Inheritance:** Shared properties and behaviors across simulation entities are reused cleanly through class hierarchies.
+- **Inheritance:** Shared properties and behaviors across simulation entities are reused cleanly through class hierarchies.
 
-* **Polymorphism:** Uniform handling of different charge and particle types during field superposition calculations, updates, and rendering.
+- **Polymorphism:** Uniform handling of different charge and particle types during field superposition calculations, updates, and rendering.
 
 ### Numerical & Rendering Solutions
 
-* **Bidirectional Field Line Tracing:** Traces field lines numerically using the **Euler method** with fixed `stepSize` and normalized electric field vectors (`eField.normalize()`), parameterized by `directionSign` (`+1.0` forward, `-1.0` backward). When tracing backward from negative charges (`!forward`), the generated `path` list is reversed so directional arrows consistently flow from positive to negative.
+- **Bidirectional Field Line Tracing:** Traces field lines numerically using the **Euler method** with fixed `stepSize` and normalized electric field vectors (`eField.normalize()`), parameterized by `directionSign` (`+1.0` forward, `-1.0` backward). When tracing backward from negative charges (`!forward`), the generated `path` list is reversed so directional arrows consistently flow from positive to negative.
 
-* **Field Line Deduplication:** Prevents redundant overlapping curves using `startsNearPositiveCharge` (with a `1.5` heuristic radius margin) to skip backward-traced lines that already originate from a positive charge.
+- **Field Line Deduplication:** Prevents redundant overlapping curves using `startsNearPositiveCharge` (with a `1.5` heuristic radius margin) to skip backward-traced lines that already originate from a positive charge.
 
-* **Stopping Conditions & Stability:** Halts integration gracefully when the field magnitude drops below `1e-9`, exits canvas bounds, or enters a charge's `MIN_DISTANCE` capture radius to avoid division-by-zero singularities and infinite acceleration.
+- **Stopping Conditions & Stability:** Halts integration gracefully when the field magnitude drops below `1e-9`, exits canvas bounds, or enters a charge's `MIN_DISTANCE` capture radius to avoid division-by-zero singularities and infinite acceleration.
 
-* **Dynamic Canvas Rendering:** Scales the coordinate grid dynamically via `PIXELS_PER_METER` and places directional arrows evenly along segments (`ARROW_SPACING_PX`) using linear interpolation and `Math.atan2` for exact tangent angles.
+- **Dynamic Canvas Rendering:** Scales the coordinate grid dynamically via `PIXELS_PER_METER` and places directional arrows evenly along segments (`ARROW_SPACING_PX`) using linear interpolation and `Math.atan2` for exact tangent angles.
 
 ## Physics Model
 
@@ -60,13 +62,13 @@ $$
 
 ## Tech Stack
 
-| Technology | Role | 
-| ----- | ----- | 
-| **Java 17** | Core application logic, OOP domain model, and physics engine | 
-| **JavaFX 21.0.2** | Desktop GUI framework and real-time `Canvas` rendering | 
-| **Maven (Wrapper)** | Build automation, dependency management, and packaging | 
-| **JUnit** | Unit testing for field calculations and particle dynamics | 
-| **jpackage** | Native Windows app-image packaging with bundled runtime | 
+| Technology          | Role                                                         |
+| ------------------- | ------------------------------------------------------------ |
+| **Java 17**         | Core application logic, OOP domain model, and physics engine |
+| **JavaFX 21.0.2**   | Desktop GUI framework and real-time `Canvas` rendering       |
+| **Maven (Wrapper)** | Build automation, dependency management, and packaging       |
+| **JUnit**           | Unit testing for field calculations and particle dynamics    |
+| **jpackage**        | Native Windows app-image packaging with bundled runtime      |
 
 ## Project Structure
 
@@ -109,9 +111,9 @@ electric-field-simulator/
 
 ### Prerequisites
 
-* **JDK 17** or later
+- **JDK 17** or later
 
-* **Git**
+- **Git**
 
 ### Clone & Run
 
@@ -123,9 +125,9 @@ cd electric-field-simulator
 
 Run using the included Maven Wrapper:
 
-* **Linux / macOS:** `./mvnw javafx:run`
+- **Linux / macOS:** `./mvnw javafx:run`
 
-* **Windows:** `mvnw.cmd javafx:run`
+- **Windows:** `mvnw.cmd javafx:run`
 
 ### Build Portable Executable (Windows)
 
@@ -139,9 +141,9 @@ jpackage --type app-image --name ElectricFieldSimulator --input target\input --m
 
 Built by Electronics and Communications Engineering (ECE) students at Mansoura University.
 
-* **Omar Yousry** — [@omarimr64](https://github.com/omarimr64)
+- **Omar Yousry** — [@omarimr64](https://github.com/omarimr64)
 
-* **Adam Zarzora** — [@adamzarzora](https://github.com/adamzarzora)
+- **Adam Zarzora** — [@adamzarzora](https://github.com/adamzarzora)
 
 ## License
 
