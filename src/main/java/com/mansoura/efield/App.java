@@ -21,7 +21,7 @@ public class App extends Application {
         MainView view = new MainView(800, 600);
         new SimulationController(engine, view);
 
-        Scene scene = new Scene(view, 800, 638);
+        Scene scene = new Scene(view, view.getPrefWidth(), view.getPrefHeight());
         stage.setTitle("Electric Field Simulator - MVP v1");
         stage.setScene(scene);
         stage.setResizable(true);
